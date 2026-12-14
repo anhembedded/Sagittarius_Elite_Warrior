@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # sew-key - add, remove and list the Binance keys of the sew-run service. Run it as root.
 #
-#   sew-key add [venue]      type a key and a secret (no echo), have the app check them, confirm
-#                            the venue by typing its name, then write them
+#   sew-key add [venue]      type a key and a secret (no echo), have the app check them, then name
+#                            where to store it by typing: one venue, several venue names separated by
+#                            spaces, or the word `all` for every venue the check listed (a Binance key
+#                            is often one key for Spot and Futures). Nothing is the default: an empty
+#                            answer, or a name the check did not list, writes nothing. The run is all
+#                            or nothing: if any venue is shadowed or cannot be written, none is.
+#                            `sew-key add <venue>` keeps the add to that one venue.
 #   sew-key remove <venue>   empty a mainnet venue's two credential files, or delete a testnet
 #                            venue's two lines from sew.env
 #   sew-key list             per venue: whether a key is present, and its file mode and owner;
@@ -205,18 +210,20 @@ sets_a_variable() { # file, name, name
 
 # --- sew.env -------------------------------------------------------------------------------
 
-# sew.env without the venue's two names; every other line stays as it was.
-env_file_without() { # venue
-  local key_name secret_name
-  key_name=$(env_name "$1" KEY)
-  secret_name=$(env_name "$1" SECRET)
+# sew.env without the two names of each venue given; every other line stays as it was.
+env_file_without() { # venue ...
+  local names="" venue
+  for venue in "$@"; do
+    names+="$(env_name "$venue" KEY) $(env_name "$venue" SECRET) "
+  done
   [[ -f "$ENV_FILE" ]] || return 0
-  awk -v a="$key_name" -v b="$secret_name" '
+  awk -v names="$names" '
+    BEGIN { n = split(names, list, " "); for (i = 1; i <= n; i++) drop[list[i]] = 1 }
     {
       line = $0
       sub(/^[[:space:]]*(export[[:space:]]+)?/, "", line)
       split(line, parts, "=")
-      if (parts[1] == a || parts[1] == b) next
+      if (parts[1] in drop) next
       print
     }' "$ENV_FILE"
 }
@@ -235,24 +242,40 @@ env_file_holds() { # name; true when sew.env sets it to something
     END { exit found ? 0 : 1 }' "$ENV_FILE"
 }
 
-write_env_file() { # venue, with_key (1|0); the key and secret come from KEY and SECRET
+# --- staging and committing ----------------------------------------------------------------
+
+# A run first STAGES every file it will write (a temporary file beside each target, filled and
+# private), refusing before any target is touched; then COMMITS them in one pass that puts every
+# renamed file back if one rename fails. So a run for several venues is all or nothing.
+PLAN_TEMPS=()
+PLAN_TARGETS=()
+plan_file() { # temp, target
+  PLAN_TEMPS+=("$1")
+  PLAN_TARGETS+=("$2")
+}
+
+# Stage sew.env without the venues' names, plus their key and secret when with_value is 1.
+stage_env_file() { # with_value (1|0), venue ...; the key and secret come from KEY and SECRET
+  local with_value="$1" venue
+  shift
   new_temp_beside "$ENV_FILE" 0640 root "$SERVICE_USER"
   local temp="$NEW_TEMP"
   {
-    env_file_without "$1"
-    if [[ "$2" == "1" ]]; then
-      printf '%s=%s\n' "$(env_name "$1" KEY)" "$KEY"
-      printf '%s=%s\n' "$(env_name "$1" SECRET)" "$SECRET"
+    env_file_without "$@"
+    if [[ "$with_value" == "1" ]]; then
+      for venue in "$@"; do
+        printf '%s=%s\n' "$(env_name "$venue" KEY)" "$KEY"
+        printf '%s=%s\n' "$(env_name "$venue" SECRET)" "$SECRET"
+      done
     fi
   } | tee "$temp" > /dev/null
-  publish "$temp" "$ENV_FILE"
+  plan_file "$temp" "$ENV_FILE"
 }
 
-# --- mainnet credential files --------------------------------------------------------------
-
-write_mainnet_files() { # venue, with_value (1|0); the key and secret come from KEY and SECRET
+# Stage one mainnet venue's two credential files.
+stage_mainnet_files() { # venue, with_value (1|0); the key and secret come from KEY and SECRET
   local key_file="$CREDENTIALS_DIR/${1}_api_key" secret_file="$CREDENTIALS_DIR/${1}_api_secret"
-  [[ ! -d "$key_file" && ! -d "$secret_file" ]] || die "a credential path is a directory; nothing was changed"
+  [[ ! -d "$key_file" && ! -d "$secret_file" ]] || die "a credential path of $1 is a directory; nothing was changed"
   new_temp_beside "$key_file" 0600 root root
   local key_temp="$NEW_TEMP"
   new_temp_beside "$secret_file" 0600 root root
@@ -261,21 +284,58 @@ write_mainnet_files() { # venue, with_value (1|0); the key and secret come from 
     printf '%s' "$KEY" | tee "$key_temp" > /dev/null
     printf '%s' "$SECRET" | tee "$secret_temp" > /dev/null
   fi
-  # The old key is kept aside until the secret is in place, so a failure between the two
-  # renames cannot leave a new key beside an old secret. A signal between them is held off
-  # for the same reason; the traps come back after the pair.
-  local backup=""
-  if [[ -f "$key_file" ]]; then
-    new_temp_beside "$key_file" 0600 root root
-    backup="$NEW_TEMP"
-    cp -p -- "$key_file" "$backup"
+  plan_file "$key_temp" "$key_file"
+  plan_file "$secret_temp" "$secret_file"
+}
+
+# Stage the venues of one kind: mainnet venues have two files each, testnet venues share sew.env.
+stage_venues() { # with_value (1|0), venue ...
+  local with_value="$1" venue testnet=()
+  shift
+  for venue in "$@"; do
+    if is_mainnet "$venue"; then
+      stage_mainnet_files "$venue" "$with_value"
+    else
+      testnet+=("$venue")
+    fi
+  done
+  if [[ "${#testnet[@]}" -gt 0 ]]; then
+    stage_env_file "$with_value" "${testnet[@]}"
   fi
+}
+
+# Rename every staged file over its target. The old content of each target is kept aside first;
+# when a rename fails, the files already renamed are put back (or removed, when there was none),
+# so a failure between two files cannot leave a new key beside an old secret or one venue
+# stored and the other not. A signal during the pass is held off for the same reason.
+commit_plan() {
+  local i count="${#PLAN_TARGETS[@]}" backups=()
+  for ((i = 0; i < count; i++)); do
+    if [[ -f "${PLAN_TARGETS[i]}" ]]; then
+      new_temp_beside "${PLAN_TARGETS[i]}" 0600 root root
+      cp -p -- "${PLAN_TARGETS[i]}" "$NEW_TEMP"
+      backups+=("$NEW_TEMP")
+    else
+      backups+=("")
+    fi
+  done
   trap '' INT TERM
-  publish "$key_temp" "$key_file"
-  if ! publish "$secret_temp" "$secret_file"; then
-    if [[ -n "$backup" ]]; then publish "$backup" "$key_file"; else rm -f -- "$key_file"; fi
-    fail "could not write $secret_file; the old key was put back"
-  fi
+  local j stuck=""
+  for ((i = 0; i < count; i++)); do
+    if ! publish "${PLAN_TEMPS[i]}" "${PLAN_TARGETS[i]}"; then
+      for ((j = i - 1; j >= 0; j--)); do
+        if [[ -n "${backups[j]}" ]]; then
+          publish "${backups[j]}" "${PLAN_TARGETS[j]}" || stuck+=" ${PLAN_TARGETS[j]}"
+        else
+          rm -f -- "${PLAN_TARGETS[j]}" || stuck+=" ${PLAN_TARGETS[j]}"
+        fi
+      done
+      if [[ -n "$stuck" ]]; then
+        fail "could not write ${PLAN_TARGETS[i]}, and could not put back:${stuck}; check them with: sew-key list"
+      fi
+      fail "could not write ${PLAN_TARGETS[i]}; nothing was changed (the old key was put back wherever one had been written)"
+    fi
+  done
   trap 'exit 130' INT
   trap 'exit 143' TERM
 }
@@ -300,6 +360,35 @@ confirm_by_typing() { # prompt, expected-venue ... ; prints the venue typed, ret
     fi
   done
   return 1
+}
+
+# Where to store the key: one venue name, several separated by spaces, or `all` (every venue the
+# check listed). Leaves the venues in CHOSEN, in the order typed, each once; returns 1 on an empty
+# answer, on a name that is not among the allowed ones, or on `all` beside a name.
+CHOSEN=()
+choose_venues() { # prompt, allowed-venue ...
+  local prompt="$1" typed word allowed found words=()
+  shift
+  read -rp "$prompt" typed || return 1
+  read -ra words <<< "$typed"
+  [[ "${#words[@]}" -gt 0 ]] || return 1
+  CHOSEN=()
+  for word in "${words[@]}"; do
+    if [[ "$word" == "all" ]]; then
+      [[ "${#words[@]}" -eq 1 ]] || return 1
+      CHOSEN=("$@")
+      return 0
+    fi
+    found=0
+    for allowed in "$@"; do
+      [[ "$word" == "$allowed" ]] && found=1
+    done
+    [[ "$found" -eq 1 ]] || return 1
+    case " ${CHOSEN[*]-} " in
+      *" $word "*) ;;
+      *) CHOSEN+=("$word") ;;
+    esac
+  done
 }
 
 next_steps() {
@@ -355,7 +444,6 @@ cmd_add() {
     is_venue "$line" || die "the key check named an unknown venue; nothing was written"
   done
 
-  local target prompt
   if [[ -n "$wanted" ]]; then
     local fits=0
     for line in "${venues[@]}"; do
@@ -368,21 +456,33 @@ cmd_add() {
   if is_mainnet "${venues[0]}"; then
     printf 'It is a MAINNET key: bots on it trade real money.\n' >&2
   fi
-  prompt="Type the venue to store it for (${venues[*]}): "
-  target=$(confirm_by_typing "$prompt" "${venues[@]}") || die "the venue typed does not match; nothing was written"
-
-  local where
-  if where=$(shadowed_by "$target"); then
-    die "$target would be hidden by an environment variable the app reads first, set in: $where. Remove that setting, then run sew-key add again; nothing was written"
-  fi
-
-  if is_mainnet "$target"; then
-    write_mainnet_files "$target" 1
-    printf '%s: key and secret written to %s (mode 0600, root)\n' "$target" "$CREDENTIALS_DIR"
+  local prompt
+  if [[ "${#venues[@]}" -gt 1 ]]; then
+    printf 'It can be stored for one venue, several (names separated by spaces) or all of them (type: all).\n' >&2
+    prompt="Type the venue(s) to store it for (${venues[*]}): "
   else
-    write_env_file "$target" 1
-    printf '%s: key and secret written to %s (mode 0640, root:%s)\n' "$target" "$ENV_FILE" "$SERVICE_USER"
+    prompt="Type the venue to store it for (${venues[*]}): "
   fi
+  choose_venues "$prompt" "${venues[@]}" || die "the venue typed does not match what this key is for (${venues[*]}); nothing was written"
+  local targets=("${CHOSEN[@]}") target where problems=""
+
+  # Every venue is checked before any is written: one shadowed venue stops the whole run.
+  for target in "${targets[@]}"; do
+    if where=$(shadowed_by "$target"); then
+      problems+="$target would be hidden by an environment variable the app reads first, set in: $where. "
+    fi
+  done
+  [[ -z "$problems" ]] || die "${problems}Remove that setting, then run sew-key add again; nothing was written"
+
+  stage_venues 1 "${targets[@]}"
+  commit_plan
+  for target in "${targets[@]}"; do
+    if is_mainnet "$target"; then
+      printf '%s: key and secret written to %s (mode 0600, root)\n' "$target" "$CREDENTIALS_DIR"
+    else
+      printf '%s: key and secret written to %s (mode 0640, root:%s)\n' "$target" "$ENV_FILE" "$SERVICE_USER"
+    fi
+  done
   next_steps
 }
 
@@ -395,14 +495,16 @@ cmd_remove() {
     || die "the venue typed does not match; nothing was changed"
   local KEY="" SECRET=""
   if is_mainnet "$venue"; then
-    write_mainnet_files "$venue" 0
+    stage_venues 0 "$venue"
+    commit_plan
     printf '%s: the two credential files are now empty (an empty or a missing file both mean no key)\n' "$venue"
   else
     if [[ ! -f "$ENV_FILE" ]]; then
       printf '%s: %s does not exist; nothing to remove\n' "$venue" "$ENV_FILE"
       return 0
     fi
-    write_env_file "$venue" 0
+    stage_venues 0 "$venue"
+    commit_plan
     printf '%s: its two lines are gone from %s\n' "$venue" "$ENV_FILE"
   fi
   next_steps
