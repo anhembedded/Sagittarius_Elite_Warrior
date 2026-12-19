@@ -52,7 +52,7 @@ sound, I start it, and I watch what it does."*
    on the same venue and symbol, and again every minute: what the account can spend, what the venue
    charges, whether the account's key may trade, and the symbol's filters and price, all as one
    snapshot. An identity strip above the bot shows its name, kind, saved state, the venue by its
-   title with the result ("Spot Testnet: Connected · 900 USDT available · key can trade") and the
+   title with the result ("Spot Testnet: Connected · 900 USDT available · key can trade · read 19:13:28") and the
    status bar names the same venue. Until the read succeeds the chart's place and the Plan are
    locked and say why, and the Plan lists the unread account as the first thing left before Start; Bots →
    **Retry venue account** reads again. A key the exchange says cannot trade opens the chart and
