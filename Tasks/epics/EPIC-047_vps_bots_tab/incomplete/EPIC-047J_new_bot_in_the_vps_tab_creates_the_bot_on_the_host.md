@@ -1,6 +1,6 @@
 # EPIC-047J — New bot in the VPS Bots tab creates the bot on the host, over the host's own facts
 
-**Status:** 🟡 In progress — steps 1 to 11 implemented and verified locally on 2026-12-19 (branch `claude/epic-047j-new-bot-in-vps-tab`, seven code commits and a documents commit, not pushed: it waits for PR #770 to merge); the full gate on GitHub and the owner's real-host step (acceptance 7) are pending
+**Status:** 🟡 In progress — merged on 2026-12-19 as PR #772 (reviewed PASS, full gate green, 34 `src/` files); the owner's real-host step (acceptance 7) is pending and is the only criterion open
 **Task type:** Execution
 **Reasoning demand:** Medium — the option is locked by the owner (OPT-A2); the work is wiring existing pieces to one new source, plus one host-side file and one schedule change
 **Readiness:** Ready — all seven gates hold (2026-12-19): inputs localised at `b87f2b3`, scope and invariants inlined, OPT-A2 locked by the owner's answer, no open fork, an ordered plan with symbols, stops written, every acceptance criterion has a runnable row
@@ -147,7 +147,7 @@ Every check was run at the head of the local branch on 2026-12-19; the evidence 
 | 5 | `PYTHONPATH=.. QT_QPA_PLATFORM=offscreen python -m pytest tests/unit/shell/vps_link -q` | unit | typed-venue question, the two refusals, the Connect ask (`BUG-281`), Add to VPS | inside the 641: the whole directory passes | Pass, with the gap in the notes |
 | 6 | `PYTHONPATH=.. python -m pytest tests/unit/architecture -q`; `python3 scripts/check_skill_prompt_references.py`; the module-doc citation guard | architecture, docs | green; `baseline_ui_doors.json` not raised | the first run found two defects of mine (a fixture at 406 lines against the 400 ceiling; the shell importing a `bots` adapter): fixed, those guards then pass; the suite was 1158 of 1160 before the fix and was not re-run whole after it; the reference checker prints `OK: 7 checks`; the doc citation guard passes (97) | Pass for the guards that failed and for the documents |
 | all | the 641 above in one run | unit, integration | no failure | `641 passed in 63.72s` | Pass |
-| all | The PR's GitHub Actions `ci-local.ps1 -Full` on the head sha: grep its job log for `FAILED\|ERROR\|Traceback\|ResourceWarning` | full gate | none | Not done: the branch is not pushed yet | Not done |
+| all | The PR's GitHub Actions `ci-local.ps1 -Full` on the head sha: grep its job log for `FAILED\|ERROR\|Traceback\|ResourceWarning` | full gate | none | PR #772, head `87aec65`: the job logs of `gate (Unit)`, `gate (Rest)` and `ci-local.ps1 -Full` read, each `RESULT: PASS`, `FAILED_STEPS: none`, no `Traceback` or `ResourceWarning` | Pass |
 | 7 | The owner's run on a real host (runbook §14.6 row 18) | manual | the bot is DRAFT on the host and starts on testnet; the file lists every enabled venue; its size is recorded | Not run | Not done |
 
 - **Review:** a code PR, so a reviewer session at push (`ONBOARDING.md` §7).
@@ -164,4 +164,4 @@ Every check was run at the head of the local branch on 2026-12-19; the evidence 
 - **Gap against acceptance 5:** no test composes create-in-the-tab then Connect; the fake host's door cannot create a bot.
 
 ## Resume
-Steps 1 to 11 are done locally. Next: push after #770 merges, open the PR from `.github/PULL_REQUEST_TEMPLATE.md`, spawn the reviewer at push (`ONBOARDING.md` §7), read the PR's `-Full` job log; the owner runs acceptance 7 (runbook §14.6 row 18).
+Merged as PR #772. Open: (1) acceptance 7, the owner's run on a real host (runbook §14.6 row 18). (2) Two optional findings of the review (PR #772, round 1), not yet done: `FakeMarketMetadataProvider.listed_symbols()` should raise `SymbolRulesUnavailableError` until the fake is seeded or refreshed (as the port says), and a test that asks for a draft within `STARTUP_GRACE_S` and asserts the venue's static read is due at once (`test_an_asked_for_refresh.py`). (3) A question for the owner: should a venue's list be read again on the next open when it is older than a day? It changes `SymbolListReader`'s shared contract. Mark this task `✅ Done` and move it to `completed/` when (1) is recorded.
