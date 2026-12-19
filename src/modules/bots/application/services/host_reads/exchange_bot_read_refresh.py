@@ -215,7 +215,12 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
             if status.summary is not None
             else status.usdt_balance
         )
-        if status.failure is not None or not status.reachable or available is None:
+        if (
+            status.failure is not None
+            or not status.reachable
+            or available is None
+            or available < 0
+        ):
             logger.debug("account of %s not read: %s", venue.value, status.failure)
             return RefreshOutcome(None, _ACCOUNT_NOT_READ)
         read_at = self._clock.now()

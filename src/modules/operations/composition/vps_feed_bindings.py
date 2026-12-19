@@ -115,13 +115,13 @@ def _settings(container: IContainer) -> VpsFeedSettings:
         ),
         log_enabled=bool(config.get(ConfigKeys.OPERATIONS_VPS_LOG_ENABLED.value, True)),
     )
-    settings = _with_account_intervals(settings, config)
+    settings = with_account_intervals(settings, config)
     for note in settings.notes:
         logger.warning("[vps-feed] setting adjusted: %s [vps-feed-setting]", note)
     return settings
 
 
-def _with_account_intervals(
+def with_account_intervals(
     settings: VpsFeedSettings, config: IConfig
 ) -> VpsFeedSettings:
     """`BOT-241`: the two account-read cadences, each judged against the owner's floor (D3)."""

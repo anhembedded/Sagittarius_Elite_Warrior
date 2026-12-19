@@ -10,8 +10,9 @@ is the `ConnectFailure` that says so, never a snapshot assembled from defaults. 
 
 @par The account is the venue's (`BOT-241`)
 The balance and the key's permission come from the account the host read for the venue (`AccountRead`), which it reads
-on its own cadence for every venue that has a bot, one at rest included; a host that wrote none still answers from a
-bot's own facts. The price and the fee are still the planner's, read when that bot was last read.
+on its own cadence for every venue that has a bot, one at rest included. Where the bot's own facts are newer than the
+venue's account read (the venue's job failed since, or the bot was asked for) the newer of the two is shown, and a venue the host has
+not read yet answers from the bot's own facts. The price and the fee are still the planner's, read when that bot was last read.
 
 @par What is not carried
 `holdings` is empty: the host publishes the bot's own balances (`ExchangeFacts`), not the account's list of
@@ -122,7 +123,7 @@ def _snapshot_for(
     held: HostHeldFacts,
     reads: HostExchangeReads | None,
 ) -> VenueAccountSnapshot | None:
-    account = _venue_account_of(bot.venue, reads) or _account_of(bot.bot_id, held)
+    account = _newer(_venue_account_of(bot.venue, reads), _account_of(bot.bot_id, held))
     planner = _planner_of(bot.bot_id, reads)
     rules = _rules_of(bot, reads)
     if account is None or planner is None or rules is None:
@@ -144,10 +145,17 @@ def _snapshot_for(
     )
 
 
+def _newer(venue: _Account | None, bot: _Account | None) -> _Account | None:
+    """The account whose read is the later one: what the line shows is never older than a read the host holds."""
+    if venue is None or bot is None:
+        return venue or bot
+    return bot if bot.read_at > venue.read_at else venue
+
+
 def _venue_account_of(
     venue: TradingVenue, reads: HostExchangeReads | None
 ) -> _Account | None:
-    """`BOT-241`: the account the host read for the venue, whatever bot is on it; none from a host that predates it."""
+    """`BOT-241`: the account the host read for the venue, whatever bot is on it; none while the host has not read the venue."""
     if reads is None:
         return None
     read = next((item for item in reads.accounts if item.venue is venue), None)

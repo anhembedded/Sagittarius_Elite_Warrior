@@ -55,7 +55,7 @@ A draft's account line is built by `remote_connection.py` → `connection_of` fr
 
 ## 3. Acceptance criteria
 - [x] 1. A venue with a stored bot, at rest or not, has its account read on the cadence of its market (default 120 s Futures, 60 s Spot, settings `operations.vps_account_refresh_futures_s` and `…_spot_s`, never below 15 s and 30 s), and the result is in `host-reads.json` as `accounts`.
-- [x] 2. The Connect line for a draft shows the balance of the venue's latest account read; with no `accounts` (an older host) it falls back to a bot's facts as today.
+- [x] 2. The Connect line for a draft shows the balance of the venue's latest account read; a venue the host has not read yet answers from a bot's own facts, and the newer of the venue's account and a bot's own facts is shown. Host and desktop run one revision: the wire codec refuses a document with a field missing or extra (`wire_codec.py`), so no older host is answered for.
 - [x] 3. A failed account read keeps the last record and says which part failed without the exchange's words.
 - [x] 4. `CEILING` of the cost test does not rise; the new job's weight is charged to the ceiling and measured from the header.
 - [x] 5. Runbook §14 gains a row that reads the line on a real host after a balance change; the design pages name the new job, the record and the setting.
@@ -92,10 +92,12 @@ A draft's account line is built by `remote_connection.py` → `connection_of` fr
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | `test_a_venue_with_only_a_draft_has_its_account_read_on_the_cadence`, `test_five_bots_on_one_venue_cost_one_account_read_a_cadence_as_one_bot_does`, `test_a_venue_with_no_bot_has_no_account_read`, `test_a_faster_cadence_reads_more_and_never_below_the_floor` | unit | the account of a venue with a draft is read each cadence, once for five bots, never for a venue with no bot, never faster than the floor | `tests/unit/modules/operations/vps_feed/`: 57 passed | Passed |
 | 1 | `test_five_drafts_cost_one_account_request_and_the_read_is_held` (Futures, Spot) | integration | one account request for five drafts; `accounts` holds the venue with the outcome's `read_at` | `tests/integration/modules/bots/` | Passed |
-| 2 | `test_a_draft_with_no_facts_of_its_own_is_connected_with_the_venues_balance` and its two siblings | unit over the bridge | the draft is connected with the venue's balance, `read_at` and flag; no `accounts` is still "not read"; another venue's account is never used | with `_venue_account_of` bypassed the first test failed; restored, 3 passed | Passed |
-| 2 | the wire round trip with `accounts` | unit | an old file (no field) and a new one decode | `tests/unit/support/wire`: green with `accounts` in `full_host_reads` | Passed |
+| 2 | `test_a_draft_with_no_facts_of_its_own_is_connected_with_the_venues_balance` and its three siblings | unit over the bridge | the draft is connected with the venue's balance, `read_at` and flag; a venue not read yet is still "not read"; the newer of the venue's account and a bot's own facts wins; another venue's account is never used | with `_venue_account_of` bypassed the first test failed; restored, 3 passed | Passed |
+| 2 | the wire round trip with `accounts` | unit | a document with the field decodes and re-encodes equal (a document without it is refused by design: one revision) | `tests/unit/support/wire`: green with `accounts` in `full_host_reads` | Passed |
 | 3 | `test_a_failed_read_says_which_part_and_leaves_the_last_good_one` (Futures, Spot) | integration | `problem` is "the account was not read", holds none of the exchange's words, the last record stays | with a queued 500 on `/account` | Passed |
 | 4 | `test_the_account_job_with_five_bots_keeps_every_minute_inside_the_ceiling`; E2's `CEILING` test | unit, integration | inside 72 plus one read; no ceiling raised | green; `CEILING` unchanged | Passed |
+| 1 | `test_the_account_cadences_are_read_from_the_config_and_judged` | unit | each market takes its key, below the floor is raised with a note, not positive falls back to the default | 4 cases | Passed |
+| 3 | `test_the_read_is_refused_inside_an_exit_guards_scope_and_sends_nothing` (Futures, Spot) | integration | outside ROUTINE the read sends no request | meter empty | Passed |
 | 5 | `python3 scripts/check_skill_prompt_references.py`, the module-doc citation guard | doc guard | `OK`; 97 passed | the first citation read two files as one symbol and was fixed | Passed |
 
 - **Review:** a reviewer session (a code PR touching the host's weight), by default.
@@ -106,6 +108,7 @@ A draft's account line is built by `remote_connection.py` → `connection_of` fr
 
 ## Implementation notes (written when done)
 - **The default cadence is not D3's figure.** D3 says "at least 15 s on Futures and 30 s on Spot". Those are the floors (a setting below them is raised). The defaults are **120 s on Futures and 60 s on Spot**: a Futures `check_connection` also reads the position mode (30 weight, cached 60 s in `PositionModeMemory`), so a 30 s cadence costs about 44 of the 72 a minute, and the first simulation with the account job at 30 s stretched a lone bot's refresh gap from 140 s to 152 s. The record's D3 is read as a floor.
+- **One revision.** The wire codec refuses a missing or an extra field, so a document with `accounts` is not readable by an older desktop nor an older document by this one: host and desktop are updated together (review round 1, S1; the first draft promised a fallback to an older host that cannot exist).
 - **Not the per-bot saving yet.** The account is still read again inside every bot's facts read; E7 removes that. This task only makes the account the venue's, for bots at rest too.
 - **The price and the fee on a draft's line** are still its planner's, read when the planner was last read; the line says when the *account* was read. A draft's planner on the schedule is E5.
 - **A light read would help.** The balance and the key's flag need `futures_account` only (5), not the position mode; a port that returns just that would cut the Futures read from about 37 to 7. A follow-up for `trading`, not done here.

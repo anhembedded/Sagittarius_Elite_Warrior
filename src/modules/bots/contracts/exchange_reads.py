@@ -13,8 +13,9 @@ the host-facts file (`BotExchangeRead`).
 @par The account is the venue's (`BOT-241`)
 `AccountRead` is the quote balance and the key's permission of one venue's account, read once for the venue and not
 for a bot, so a bot at rest still has a figure the tab can show and an account read once is not read again for each
-bot. The line the Connect step shows is built from it; a host that wrote none (an older one) is still read from the
-bot's own facts.
+bot. The line the Connect step shows is built from it; a venue the host has not read yet (its first read is due after the start grace, or every read
+failed) is still read from the bot's own facts. The file is a wire document, which the codec refuses with a field missing or extra, so
+host and desktop run one revision (a mixed pair cannot read the file at all, not only this field).
 
 @par Extension cases
   · a funding history or a trades table - one more tuple here with a default, one read in `BotReadRefresh`;
@@ -105,5 +106,5 @@ class HostExchangeReads:
     planner: tuple[BotPlannerRead, ...] = ()
     fills: tuple[BotFillsRead, ...] = ()
     symbol_rules: tuple[SymbolRulesRead, ...] = ()
-    #: One per venue the host has read an account of (`BOT-241`); empty from a host that predates it.
+    #: One per venue the host has read an account of (`BOT-241`); empty until the host has read one.
     accounts: tuple[AccountRead, ...] = ()

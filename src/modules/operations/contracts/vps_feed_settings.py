@@ -35,8 +35,8 @@ FILLS_EVERY_ROUNDS = 5
 
 
 #: Seconds between two reads of a venue's account (`BOT-241`, decision record 2026-12-19, D3): the lowest a setting may
-#: reach, and what the host uses unset. The lowest is the owner's floor, the default leaves the account job a third of
-#: the 3 % ceiling on Futures (a read weighs 12) so the bots' own reads keep their room; Spot's read weighs more.
+#: reach, and what the host uses unset. The lowest is the owner's floor, the defaults leave the bots' own reads their room
+#: under the 3 % ceiling: a Futures read is 7 plus the position mode's 30 a minute, a Spot read about 26.
 ACCOUNT_LOWEST_FUTURES_S = 15
 ACCOUNT_LOWEST_SPOT_S = 30
 ACCOUNT_DEFAULT_FUTURES_S = 120

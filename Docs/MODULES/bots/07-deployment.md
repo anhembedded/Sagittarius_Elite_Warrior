@@ -187,8 +187,9 @@ setting per market, `operations.vps_account_refresh_futures_s` (120 s) and `oper
 15 s and 30 s (`operations/contracts/vps_feed_settings.py` → `ACCOUNT_LOWEST_FUTURES_S`, `ACCOUNT_LOWEST_SPOT_S`), because a Futures read
 carries the position mode (30 weight a minute) and a Spot read about 26. The result is an `AccountRead` in `HostExchangeReads.accounts`
 (`bots/contracts/exchange_reads.py`), written to `state/host-reads.json`; the Connect step's line takes its balance, the key's flag and
-its `read_at` from it (`bots/adapters/remote_host/remote_connection.py` → `connection_of`), and a host that wrote none still answers
-from a bot's own facts. The price and the fee on that line are still the planner's, as old as the bot's last planner read.
+its `read_at` from it (`bots/adapters/remote_host/remote_connection.py` → `connection_of`), and the newer of that and a bot's own facts wins; a venue the host has not read yet answers from the bot's own facts. The file is a wire
+document (the codec refuses a field missing or extra), so host and desktop run one revision. A failed account read is logged at DEBUG
+and shows in the refresher's report; the last good read stays. The price and the fee on that line are still the planner's, as old as the bot's last planner read.
 
 **What it cannot do.** The `market_data` REST client does not pass `ExchangeCallPolicy`, so a candle backfill would not be
 seen by the gate or the header: it is charged to the ceiling by estimate (50 weight a symbol sync), see below. The host streams the

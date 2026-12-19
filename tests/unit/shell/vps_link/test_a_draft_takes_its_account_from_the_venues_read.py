@@ -3,21 +3,29 @@
 The business promise (decision record 2026-12-19, D1, D2): a bot at rest is never scheduled, so its own facts are as old as
 the last read somebody asked for; the account is the venue's, read once for every venue with a bot. Over the real bridge
 session and the real dispatcher, as the VPS tab asks: a draft with no facts of its own is Connected with the venue's
-balance and the moment the host read it, and an older host that wrote no account read still answers as before."""
+balance and the moment the host read it; a venue the host has not read yet still answers as before; and the newer of the venue's
+account and a bot's own facts is the one shown. (Host and desktop run one revision: the wire codec refuses a document with a
+field missing or extra, so there is no older host to answer for.)"""
 
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_venue_connection import (
     GetVenueConnectionQuery,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_facts import (
+    ExchangeLoaded,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_reads import (
     AccountRead,
     BotPlannerRead,
     SymbolRulesRead,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_held_facts import (
+    BotExchangeRead,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_not_read import (
     HostNotRead,
@@ -39,6 +47,7 @@ from Sagittarius_Elite_Warrior.tests.unit.shell.vps_link.vps_world import (
     VpsTabWorld,
 )
 from Sagittarius_Elite_Warrior.tests.unit.support.wire.contract.samples_bots import (
+    full_exchange_facts,
     full_planner_market,
 )
 from Sagittarius_Elite_Warrior.tests.unit.support.wire.contract.samples_operations import (
@@ -93,10 +102,36 @@ def test_a_draft_with_no_facts_of_its_own_is_connected_with_the_venues_balance()
     assert answer.can_trade is True
 
 
-def test_a_host_that_wrote_no_account_read_still_says_the_draft_is_not_read() -> None:
+def test_a_venue_the_host_has_not_read_yet_still_says_the_draft_is_not_read() -> None:
     answer = _connect(_host(with_account=False))
 
     assert isinstance(answer, HostNotRead)
+
+
+def test_a_bots_own_newer_facts_win_over_an_older_venue_read() -> None:
+    host = _host(with_account=True)
+    document = host.facts.look_now.document.value  # type: ignore[union-attr]
+    later = ACCOUNT_AT + timedelta(minutes=5)
+    own = BotExchangeRead(
+        ETH.bot_id,
+        ExchangeLoaded(
+            replace(full_exchange_facts(), read_at=later, quote_free=Decimal(99))
+        ),
+    )
+    host.facts.look_now = replace(
+        host.facts.look_now,
+        document=replace(
+            host.facts.look_now.document,  # type: ignore[arg-type]
+            value=replace(
+                document, facts=replace(document.facts, exchange_reads=(own,))
+            ),
+        ),
+    )
+
+    answer = _connect(host)
+
+    assert isinstance(answer, VenueAccountSnapshot)
+    assert (answer.read_at, answer.available) == (later, Decimal(99))
 
 
 def test_the_answer_never_comes_from_another_venues_account() -> None:

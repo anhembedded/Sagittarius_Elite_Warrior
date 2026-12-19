@@ -28,6 +28,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.domain.bot_id import BotId
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.bot_lifecycle_fsm_matrix import (
     BotLifecycleState,
 )
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.request_priority import (
+    RequestPriority,
+    prioritised,
+)
 from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
     TradingVenue,
 )
@@ -101,3 +105,21 @@ def test_a_failed_read_says_which_part_and_leaves_the_last_good_one(
         assert failed.problem == "the account was not read"
         assert "secret words" not in failed.problem
         assert [item.read_at for item in held if item.venue is venue] == [good.read_at]
+
+
+@VENUES
+def test_the_read_is_refused_inside_an_exit_guards_scope_and_sends_nothing(
+    both_venues: FakeExchange, venue: TradingVenue
+) -> None:
+    meter = both_venues.urls.weights
+    with booted_two_venues(both_venues) as app:
+        _store_drafts(app, venue, 1)
+        refresh = app.engine.context.container.resolve(IBotReadRefresh)
+        mark = meter.mark()
+
+        with prioritised(RequestPriority.EXIT_GUARD):
+            outcome = refresh.refresh_account(venue)
+
+        assert outcome.read_at is None
+        assert outcome.problem == "a refresh is made at routine priority only"
+        assert meter.since(mark) == ()
