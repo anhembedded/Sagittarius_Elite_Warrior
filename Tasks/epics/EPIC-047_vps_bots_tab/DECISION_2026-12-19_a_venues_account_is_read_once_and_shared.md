@@ -2,8 +2,8 @@
 
 **Epic:** [EPIC-047](README.md)
 **Date:** 2026-12-19
-**Status:** Proposed
-**Decided by:** Pending — the owner. The weight ceiling (D4 of [the 2026-10-27 record](DECISION_2026-10-27_a_vps_bot_reaches_binance_only_through_the_vps.md)) is the owner's and no option here raises it.
+**Status:** Accepted
+**Decided by:** the owner, 2026-12-19, in chat, answering the report that listed D1 to D4 and the log request: *"tui bỏ đi, duyệt hết làm đi"* (forget the log, approve all of it, do it). The weight ceiling (D4 of [the 2026-10-27 record](DECISION_2026-10-27_a_vps_bot_reaches_binance_only_through_the_vps.md)) is unchanged: the owner approved the record as written, which raises nothing.
 **Produced by:** [BOT-238](../../completed/BOT-238_a_venues_account_facts_are_read_once_and_shared_by_the_bots_that_need_them.md); folds [PRO-020](../../proposal/PRO-020.md).
 
 | Label | Meaning |
@@ -95,10 +95,10 @@ D4's ceiling is 3 % of the venue's minute: 72 on Futures (2 400), 180 on Spot (6
 ## 4. Decisions
 | # | Decision | Status | Decided by | Consequence |
 | :-- | :--- | :--- | :--- | :--- |
-| D1 | The account's reads (balances, positions, ping and time) are scoped to the **account source**, the symbol's reads (symbol config, brackets, open orders, price, fee) to **venue and symbol**, and only the bot's own split and earlier runs to the bot | 🔵 Proposed | Pending — the owner | `ReadKind.FACTS` splits into an account part, a symbol part and a bot part; the refresh's unit stops being the bot for two of the three |
-| D2 | Option **D**: the account part is read by one service per `AccountSource` on a fixed cadence, through `BoundedAgeReading`, for every stored bot's venue **whether the bot is at rest or not**; the "Refresh from host" command asks it to read now; the line shows the read's age | 🔵 Proposed | Pending — the owner | PRB-1, 2, 3, 5, 6 close; no change to the exit guards. **It changes a written decision**: the 2026-10-27 record's D4 refreshes "a bot with exposure" only, so a draft's account was on demand by that decision, not by accident |
-| D3 | The cadence is **at least 15 s on Futures and 30 s on Spot** (inside D4's 3 %), a setting, not 5 s | 🔵 Proposed | Pending — the owner | The owner's 5 s needs the owner to raise D4's ceiling for the service, which this record does not do |
-| D4 | The fee (`commissionRate`) is held **24 h** per account and symbol, as the static read is | 🔵 Proposed | Pending — the owner | 20 of every 25 planner weight disappears; a fee-tier change shows within a day, or on the command |
+| D1 | The account's reads (balances, positions, ping and time) are scoped to the **account source**, the symbol's reads (symbol config, brackets, open orders, price, fee) to **venue and symbol**, and only the bot's own split and earlier runs to the bot | 🟢 Accepted | the owner, 2026-12-19 (quoted above) | `ReadKind.FACTS` splits into an account part, a symbol part and a bot part; the refresh's unit stops being the bot for two of the three |
+| D2 | Option **D**: the account part is read by one service per `AccountSource` on a fixed cadence, through `BoundedAgeReading`, for every stored bot's venue **whether the bot is at rest or not**; the "Refresh from host" command asks it to read now; the line shows the read's age | 🟢 Accepted | the owner, 2026-12-19 (quoted above) | PRB-1, 2, 3, 5, 6 close; no change to the exit guards. **It changes a written decision**: the 2026-10-27 record's D4 refreshes "a bot with exposure" only, so a draft's account was on demand by that decision, not by accident |
+| D3 | The cadence is **at least 15 s on Futures and 30 s on Spot** (inside D4's 3 %), a setting, not 5 s | 🟢 Accepted | the owner, 2026-12-19 (quoted above) | The owner's 5 s needs the owner to raise D4's ceiling for the service, which this record does not do |
+| D4 | The fee (`commissionRate`) is held **24 h** per account and symbol, as the static read is | 🟢 Accepted | the owner, 2026-12-19 (quoted above) | 20 of every 25 planner weight disappears; a fee-tier change shows within a day, or on the command |
 
 ## 5. Alternatives rejected
 - **A alone:** shares the reads but leaves a draft unscheduled, so the owner's screenshot would repeat.
@@ -113,7 +113,7 @@ D4's ceiling is 3 % of the venue's minute: 72 on Futures (2 400), 180 on Spot (6
 - A shared reading is bounded-age, not live: a balance changed on the exchange shows within the cadence, not at once; the command is the "now".
 - The decision touches how much of a venue's minute the host spends beside the bots' orders (`BUG-216`, `BUG-247`): the child that changes the refresh is reviewed as real-money-adjacent code.
 
-## 7. Execution children (to be filed when the owner accepts; ids are allocated then)
+## 7. Execution children (accepted; each is filed as a task, with its own plan, when it is started)
 | Ref | Outcome | Size | After |
 | :--- | :--- | :--- | :--- |
 | E1 | The Connect line shows the age of the account read (PRB-6); no behaviour change | S | — |
@@ -126,9 +126,9 @@ D4's ceiling is 3 % of the venue's minute: 72 on Futures (2 400), 180 on Spot (6
 ## 8. Open questions
 | # | Question | Blocks | Asked on |
 | :-- | :--- | :--- | :--- |
-| O1 | Accept D1–D4 (a venue's account is read once, bots at rest included, at 15 s on Futures and 30 s on Spot)? | E4, E5 | 2026-12-19 |
-| O2 | Is the 3 % ceiling the right budget for an account read the person watches, or should the service have its own? (The owner's, D4 of the 2026-10-27 record.) | E4 | 2026-12-19 |
-| O3 | The host's log for 19:13:28–19:14:27 on 2026-12-19, and whether the trading refresh services run on the host | the 59 s cause; E4 | 2026-12-19 |
+| O1 | ~~Accept D1–D4?~~ Answered: accepted | — | 2026-12-19 |
+| O2 | ~~Own budget for the service?~~ Answered by approval of the record as written: the 3 % ceiling stays; D3's cadence is inside it | — | 2026-12-19 |
+| O3 | The host's log for 19:13:28–19:14:27 on 2026-12-19 | the 59 s cause | 2026-12-19: the owner withdrew it (*"bỏ đi"*); the 59 s stays unknown, and E4 starts by checking whether the trading refresh services run on the host |
 
 ## 9. Implementation evidence
 | Decision | Delivery task | State | Evidence |
