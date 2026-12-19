@@ -1,7 +1,7 @@
 # EPIC-047 — Tracking
 
 - **Epic:** [README](README.md)
-- **Status:** 🟡 In progress (6/9) — resumed 2026-10-26; 047H added 2026-10-27, in review; 047I (design) written 2026-12-19, in review, waits for the owner; 047J (execution) added 2026-12-19, not started
+- **Status:** 🟡 In progress (7/10) — resumed 2026-10-26; 047H added 2026-10-27, in review; 047I (design) done 2026-12-19 (the owner chose OPT-A2); 047J (execution) `Ready`, not started
 - **Target Completion:** 2026-12-19
 - **Renders:** GitHub Markdown, VS Code Mermaid preview, or mermaid.live.
 
@@ -35,7 +35,7 @@ gantt
     section Phase 3 - the tab
     PR 047E VPS Bots tab                  :done,    p5, after p4 p8, 8d
     PR 047F log lines                     :active,  p6, after p5, 3d
-    047I design: the symbol list source   :active,  p9, after p5, 3d
+    047I design: the symbol list source   :done,    p9, after p5, 3d
     PR 047J New bot in the VPS tab        :         p10, after p9, 7d
 
     section Phase 4 - operation
@@ -57,8 +57,8 @@ gantt
 | EPIC-047E | [The VPS Bots tab](completed/EPIC-047E_the_vps_bots_tab.md) | `claude/epic-047e-add-to-vps` (PR 3c of 3; #749, #750, #753, #757 merged) | 🔴 | ✅ Done (2026-11-02) (owner steps on the real VPS pending) | 2026-12-08 |
 | EPIC-047F | [Log lines in the tab](incomplete/EPIC-047F_the_bots_log_lines_in_the_tab.md) | `claude/epic-047f-bot-log-lines` | 🟢 | 🟡 In review (the VPS run is the owner's) | 2026-12-12 |
 | EPIC-047G | [The runbook](completed/EPIC-047G_the_runbook_for_the_vps_link.md) | `claude/epic-047g-runbook-v2` | 🟢 | ✅ Done (2026-11-25) (owner runs pending) | 2026-11-25 |
-| EPIC-047I | [Design: the symbol list source for New bot in the VPS tab](incomplete/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md) | design written, in review | 🟢 | 🟡 In progress — Design, waits for the owner | — |
-| EPIC-047J | [New bot in the VPS tab creates the bot on the host](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) | not started | 🟡 | 🔵 Planned — Execution, Draft | — |
+| EPIC-047I | [Design: the symbol list source for New bot in the VPS tab](completed/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md) | `claude/epic-047i-design` (PR #770) and the owner's answer | 🟢 | ✅ Done (2026-12-19) | 2026-12-19 |
+| EPIC-047J | [New bot in the VPS tab creates the bot on the host](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) | not started | 🟡 | 🔵 Planned — Execution, Ready (all seven gates, 2026-12-19) | — |
 
 ---
 
@@ -76,7 +76,7 @@ gantt
 | 2026-10-27 | EPIC-047D | Merged (#744): the desktop transport on `asyncssh`, connection profiles and the VPS Link options page. Done; the Windows agent login and the real-link reconnect time are the owner's. |
 | 2026-10-27 | EPIC-047H | Branch `claude/epic-047h-host-market-data`: assumptions A1–A10 verified first (testnet and code); the recorder, the refresh under a weight ceiling, `bot refresh-facts`, the bridge's read side and the candle call. In review; the VPS measurements wait for the owner. |
 | 2026-11-25 | EPIC-047G | The runbook: `headless_runbook.md` §14, one ordered checklist and 16 owner checks (none run), a Learning page; found that `sew` has the `nologin` shell. Done. |
-| 2026-12-19 | 047I | Design written: four options scored, PRB-2 table, decision record `…the_vps_tab_lists_the_hosts_symbols` Proposed; the owner's answer pending. Documentation only. |
+| 2026-12-19 | 047I | Design written (PR #770, round 2 PASS): four options scored, PRB-2 table, decision record `…the_vps_tab_lists_the_hosts_symbols`. Then the owner answered *"Chọn A2, trễ 24h"*: the record Accepted, 047I Done, 047J `Ready`. Documentation only. |
 | 2026-12-19 | Epic | The owner asked that the VPS tab create bots itself. Decision record 2026-12-19; children 047I (design) and 047J (execution) added as executable task contracts; documentation only, nothing built. |
 | 2026-10-27 | EPIC-047C | Branch `claude/epic-047c-bridge`: the bridge (`sew-bridge`, `link_bridge_main`), its protocol and watchdog, the per-bot revision (own counter), `IHostFactsCodec.decode`, `IVenueKeyStates`, the request-id replay in `DirectoryHostControl`. Seven of nine criteria proved; the restricted key and the VPS import time are the owner's run. In review. |
 
