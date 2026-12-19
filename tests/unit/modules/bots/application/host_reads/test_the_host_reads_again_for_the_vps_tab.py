@@ -14,6 +14,7 @@ import pytest
 from Sagittarius_Elite_Warrior.src.core.contracts.i_command_dispatcher import (
     ICommandDispatcher,
 )
+from Sagittarius_Elite_Warrior.src.core.contracts.i_cqrs import IQueryHandler
 from Sagittarius_Elite_Warrior.src.core.vo.market_timeframes import (
     DEFAULT_CHART_TIMEFRAMES,
 )
@@ -153,6 +154,18 @@ class _Dispatcher(ICommandDispatcher):
         return self.fills
 
 
+class _Planner(IQueryHandler[GetPlannerMarketQuery, PlannerMarket]):
+    """The planner query's handler as the refresh reaches it: it asks the world's dispatcher, which records the priority."""
+
+    def __init__(self, dispatcher: _Dispatcher) -> None:
+        self._dispatcher = dispatcher
+
+    def execute(self, query: GetPlannerMarketQuery) -> PlannerMarket:
+        answer = self._dispatcher.dispatch(GetPlannerMarketQuery, query)
+        assert isinstance(answer, PlannerMarket)
+        return answer
+
+
 class _World:
     def __init__(self, state: BotLifecycleState = BotLifecycleState.RUNNING) -> None:
         self.store = FakeBotStore()
@@ -178,7 +191,9 @@ class _World:
                 FakeMarketDataSources.ports(VENUE.market_data_venue, sync=self.sync)
             ),
             self.venue_symbols,
-            SharedPlannerReads(self.dispatcher, FakeMonotonicClock(), _Clock()),
+            SharedPlannerReads(
+                _Planner(self.dispatcher), FakeMonotonicClock(), _Clock()
+            ),
         )
 
     def add(self, bot_id: str, state: BotLifecycleState) -> None:

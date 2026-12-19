@@ -13,9 +13,7 @@ import threading
 from dataclasses import dataclass
 from datetime import datetime
 
-from Sagittarius_Elite_Warrior.src.core.contracts.i_command_dispatcher import (
-    ICommandDispatcher,
-)
+from Sagittarius_Elite_Warrior.src.core.contracts.i_cqrs import IQueryHandler
 from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_planner_market import (
     GetPlannerMarketQuery,
 )
@@ -42,7 +40,7 @@ SHARED_PLANNER_MAX_AGE_S = 30.0
 class PlannerReading:
     """What the exchange said of a symbol's planner inputs, and when it was asked."""
 
-    market: object
+    market: PlannerMarket
     read_at: datetime
 
 
@@ -59,12 +57,12 @@ class SharedPlannerReads:
 
     def __init__(
         self,
-        dispatcher: ICommandDispatcher,
+        planner: IQueryHandler[GetPlannerMarketQuery, PlannerMarket],
         monotonic: IMonotonicClock,
         clock: IBotClock,
         max_age_s: float = SHARED_PLANNER_MAX_AGE_S,
     ) -> None:
-        self._dispatcher = dispatcher
+        self._planner = planner
         self._monotonic = monotonic
         self._clock = clock
         self._max_age_s = max_age_s
@@ -82,11 +80,9 @@ class SharedPlannerReads:
             return not_kept.reading
 
     def _ask(self, venue: TradingVenue, symbol: str) -> PlannerReading:
-        answer = self._dispatcher.dispatch(
-            GetPlannerMarketQuery, GetPlannerMarketQuery(venue, symbol)
-        )
+        answer = self._planner.execute(GetPlannerMarketQuery(venue, symbol))
         reading = PlannerReading(answer, self._clock.now())
-        if not isinstance(answer, PlannerMarket) or answer.problem:
+        if answer.problem:
             raise _NotKeptError(reading)
         return reading
 

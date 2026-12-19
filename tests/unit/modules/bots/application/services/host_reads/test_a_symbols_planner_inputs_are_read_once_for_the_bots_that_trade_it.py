@@ -10,9 +10,7 @@ from dataclasses import replace
 from datetime import timedelta
 
 import pytest
-from Sagittarius_Elite_Warrior.src.core.contracts.i_command_dispatcher import (
-    ICommandDispatcher,
-)
+from Sagittarius_Elite_Warrior.src.core.contracts.i_cqrs import IQueryHandler
 from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_planner_market import (
     GetPlannerMarketQuery,
 )
@@ -41,18 +39,16 @@ VENUE = TradingVenue.FUTURES_TESTNET
 OTHER = TradingVenue.SPOT_TESTNET
 
 
-class _Dispatcher(ICommandDispatcher):
+class _Dispatcher(IQueryHandler[GetPlannerMarketQuery, PlannerMarket]):
     """Answers the planner query with what a test sets and counts the questions."""
 
     def __init__(self) -> None:
-        self.answer: object = full_planner_market()
+        self.answer = full_planner_market()
         self.fail = False
         self.asked: list[GetPlannerMarketQuery] = []
 
-    def dispatch(self, handler_class: type, input_dto: object | None = None) -> object:
-        assert handler_class is GetPlannerMarketQuery
-        assert isinstance(input_dto, GetPlannerMarketQuery)
-        self.asked.append(input_dto)
+    def execute(self, query: GetPlannerMarketQuery) -> PlannerMarket:
+        self.asked.append(query)
         if self.fail:
             raise RuntimeError("the exchange said no")
         return self.answer
