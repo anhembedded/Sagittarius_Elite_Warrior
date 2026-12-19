@@ -44,6 +44,9 @@ from Sagittarius_Elite_Warrior.src.support.ui_kit.symbol_picker import (
 from sagittarius_engine.interfaces.i_container import IContainer
 from sagittarius_engine.interfaces.i_thread_manager import IThreadManager
 
+#: A venue's list read longer ago than this is read again when the picker next opens: the host reads the
+#: exchange once a day (`DECISION_2026-12-19_the_vps_tab_lists_the_hosts_symbols.md` D4).
+LIST_MAX_AGE_S = 24 * 60 * 60
 _CATALOG_CAUSE = "bots.read.symbols"
 _CATALOG_HEADLINE = (
     "The {title} symbol list could not be read. Retry, or check the connection."
@@ -81,6 +84,7 @@ class NewBotSymbols(QObject):
             notifier,
             cause=_CATALOG_CAUSE,
             scope=BOTS_ROUTE,
+            max_age_s=LIST_MAX_AGE_S,
             parent=self,
         )
         self._reader.ready.connect(self.catalog_ready)
@@ -116,7 +120,7 @@ class NewBotSymbols(QObject):
 
     def load_catalog(self) -> None:
         """Reads the catalog the first time the picker opens; later opens
-        reuse it. A failed read is asked again on the next open."""
+        reuse it until it is a day old. A failed read is asked again on the next open."""
         if self._venue is not None:
             self._reader.load(self._venue, _CATALOG_HEADLINE.format(title=self._title))
 

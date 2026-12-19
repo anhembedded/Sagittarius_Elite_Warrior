@@ -6,7 +6,9 @@ and the answer reaches the main thread through a queued signal, so opening a
 picker never waits on the network and typing in it never asks the exchange.
 The key is whatever the list depends on (a market); each key is read once and
 kept, and a failed read is told through the `INotifier` with a Retry and
-asked again on the next `load`.
+asked again on the next `load`. A reader given `max_age_s` asks again, on the
+next `load`, for a list older than that; the old list stays shown until the new
+one arrives, and stays if the new read fails.
 
 Support imports no module, so the read itself is the caller's callable.
 """
@@ -14,6 +16,7 @@ Support imports no module, so the read itself is the caller's callable.
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable, Hashable, Sequence
 
 from PySide6.QtCore import QObject, Signal
@@ -48,6 +51,8 @@ class SymbolListReader[K: Hashable](QObject):
         *,
         cause: str,
         scope: str,
+        max_age_s: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -58,6 +63,10 @@ class SymbolListReader[K: Hashable](QObject):
         self._scope = scope
         self._listed: dict[K, list[str]] = {}
         self._asked: set[K] = set()
+        self._max_age_s = max_age_s
+        self._clock = clock
+        #: When each key's read was last asked for, on `clock`.
+        self._asked_at: dict[K, float] = {}
         self._read_done.connect(self._on_read_done)
 
     def symbols(self, key: K) -> Sequence[str]:
@@ -65,12 +74,19 @@ class SymbolListReader[K: Hashable](QObject):
         return self._listed.get(key, [])
 
     def load(self, key: K, headline: str) -> None:
-        """Reads the key's list the first time; later calls reuse it.
+        """Reads the key's list the first time; later calls reuse it, until it is older than `max_age_s`.
         `headline` says what failed and what to do if the read does."""
-        if key in self._asked:
+        if key in self._asked and not self._is_stale(key):
             return
         self._asked.add(key)
+        self._asked_at[key] = self._clock()
         self._threads.submit(self._read_off_thread, key, headline)
+
+    def _is_stale(self, key: K) -> bool:
+        """A list that was read and is older than the bound; a read still in flight is not stale."""
+        if self._max_age_s is None or key not in self._listed:
+            return False
+        return self._clock() - self._asked_at[key] > self._max_age_s
 
     def _read_off_thread(self, key: K, headline: str) -> None:
         """Runs on a worker thread; reports only through signals."""
