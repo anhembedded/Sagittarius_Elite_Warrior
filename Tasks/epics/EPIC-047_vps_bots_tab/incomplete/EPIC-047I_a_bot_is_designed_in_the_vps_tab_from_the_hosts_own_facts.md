@@ -24,6 +24,7 @@ In the VPS Bots tab `New bot…` is off with `NO_NEW_BOT_HERE` ("Create a bot in
 | PRB-2 | It is not known which of the editor's helpers (`Suggest from ATR`, `Suggest from Bollinger`, `Fit levels`, the Plan rows' checks) work over the host's published facts | Nobody has traced each helper's reads for the VPS tab |
 | PRB-3 | Save and start and a rename are refused in the tab | Deliberate limits of `remote_requests.py` (one command, one audit line, the host's own gate); whether version one lifts them is undecided |
 | PRB-4 | A symbol the owner types by hand would bypass the picker | `BUG-155`: a free-text symbol field beside `SymbolPickerOverlay` is a reuse defect (review A7) |
+| PRB-5 | A bot made in the tab, like one added with Add to VPS, stays at "Not connected: exchange unreachable" and its Plan stays locked | [`BUG-281`](../../../bug_report/incomplete/BUG-281_a_new_draft_in_the_vps_tab_reads_exchange_unreachable_and_the_tab_cannot_ask_the_host_to_read_it.md): the host reads a DRAFT's facts only when asked, and the tab sends no `refresh-facts`; the words name the network, not the missing publication |
 
 ### 1.3 Required inputs
 All at commit `ec5a74a8` unless stated.
@@ -59,13 +60,15 @@ All at commit `ec5a74a8` unless stated.
 | CR-3 | Freshness of the list | A symbol listed or delisted reaches the picker within a stated bound (hours, not days) | PRB-1 |
 | CR-4 | Reuse | The Bots tab's `NewBotDialog` and `SymbolPickerOverlay` reused; no second dialog | PRB-1, PRB-4 |
 | CR-5 | Size of the change | Files touched per option, counted | PRB-1, PRB-2, PRB-3 |
+| CR-6 | A new bot's Connect step completes from the tab | The tab asks the host for the read (the `refresh-facts` verb) and shows the host's answer; the words for "the host has not published this yet" are not a network failure | PRB-5 |
 
 ## 3. Acceptance criteria
 - [ ] 1. §4.1 holds at least the three options below, each scored against CR-1 to CR-5 with the evidence (`path` → `symbol` at a named commit), and one recommendation.
 - [ ] 2. PRB-2 is answered: a table of each editor helper and Plan check, what it reads, and whether the host already serves it (name the query and the wire root), with the cost of each gap.
-- [ ] 3. PRB-3 is answered: a recommendation for Save and start and rename in version one, with what the host's door would need.
-- [ ] 4. A decision record in the epic folder, Proposed, with the Constitution check for any default it proposes, and the owner's question in the form of `report-rule.md` §2.
-- [ ] 5. After the owner answers: the decision record Accepted with the owner's words, and [EPIC-047J](EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) filled to all seven Definition of Ready gates and marked `Ready`.
+- [ ] 3. PRB-5 is answered: where the tab asks the host to read a new bot's facts (the verb exists host-side, `bot refresh-facts`), whether `BUG-281` is fixed in this task's execution child or first on its own, and the words for the unpublished case.
+- [ ] 4. PRB-3 is answered: a recommendation for Save and start and rename in version one, with what the host's door would need.
+- [ ] 5. A decision record in the epic folder, Proposed, with the Constitution check for any default it proposes, and the owner's question in the form of `report-rule.md` §2.
+- [ ] 6. After the owner answers: the decision record Accepted with the owner's words, and [EPIC-047J](EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) filled to all seven Definition of Ready gates and marked `Ready`.
 
 ## 3a. Reuse
 None: no UI or application need — this task writes documents. The design it produces must name the reuse for 047J (`NewBotDialog`, `SymbolPickerOverlay`, `ISymbolPickerSource`, the tab's existing `RemoteCommandDispatcher`).
@@ -85,7 +88,7 @@ Options to compare (the task may add one; it does not drop one without a reason)
 | 1 | `new_bot_symbols.py` → `new_bot_symbols`; `i_symbol_catalog.py` → `ISymbolCatalog` | Trace where the symbol list comes from and what the picker needs | The list's source and shape written in §4.1 |
 | 2 | `remote_queries.py` → `RemoteQueries.answer`; `market_data_document.py` → `MarketDataDocument` | List what the host serves today | A table of served queries and roots |
 | 3 | The editor helpers reached from `bots_commands.py` (Suggest from ATR, Suggest from Bollinger, Fit levels) | Trace each helper's reads | PRB-2's table |
-| 4 | `remote_requests.py` → `_on_bot`, `_edit` | Read the deliberate refusals | PRB-3's recommendation |
+| 4 | `remote_requests.py` → `_on_bot`, `_edit`; `remote_connection.py` → `connection_of`; `vps_facts_refresher.py` → `_sync`, `_candidate`; `connect_failure_words.py` | Read the deliberate refusals and where a refresh could be asked | PRB-3's recommendation; PRB-5's answer |
 | 5 | The 2026-10-27 record D4 | Price OPT-A's REST weight against the ceiling | CR-2 stated per venue |
 | 6 | §4.1 of this file; a new decision record | Score OPT-A/B/C against CR-1–CR-5; recommend | Acceptance 1–4 |
 | 7 | The owner | Put the question (`report-rule.md` §2) | An answer, quoted |
@@ -106,7 +109,7 @@ Options to compare (the task may add one; it does not drop one without a reason)
 ## 6. Verification
 | AC | Check | Tier | Expected result | Evidence | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1–3 | A reader opens each cited `path` → `symbol` at the named commit | manual | every citation resolves and says what §4.1 claims | Not done | Not done |
+| 1–4 | A reader opens each cited `path` → `symbol` at the named commit | manual | every citation resolves and says what §4.1 claims | Not done | Not done |
 | 4 | `python3 scripts/check_skill_prompt_references.py` and `PYTHONPATH=.. python -m pytest tests/unit/test_task_board_is_consistent.py -q` | document guards | exit 0 | Not done | Not done |
 | 5 | The owner's answer quoted in the record; 047J's seven DoR sections filled | manual | `Readiness: Ready` on 047J with no open fork | Not done | Not done |
 
