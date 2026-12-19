@@ -13,6 +13,7 @@ does, and the host judges it (decision O8).
   · a rename: the screen never sends one, and the host's edit has no name.
 
 @par Extension cases
+  · a read of the screen that the host answers only after reading — `refresh_request_of`, one function;
   · a new action of the screen — one case in `request_of` and one `HostControlAction` already on the host.
 """
 
@@ -33,6 +34,9 @@ from Sagittarius_Elite_Warrior.src.core.contracts.host_control import (
 from Sagittarius_Elite_Warrior.src.core.contracts.new_bot_entry import NewBotEntry
 from Sagittarius_Elite_Warrior.src.core.contracts.parameter_setting import (
     ParameterSetting,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_venue_connection import (
+    GetVenueConnectionQuery,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.application.use_cases.change_bot_venue import (
     ChangeBotVenueCommand,
@@ -157,6 +161,19 @@ def request_of(
             )
         case _:
             raise NotOfferedInVpsTabError(command)
+
+
+def refresh_request_of(
+    query: GetVenueConnectionQuery, bots: Mapping[str, BotSnapshot]
+) -> HostControlRequest | None:
+    """The host's `refresh-facts` for the first bot (by id) the Connect read of `query` is about, or `None` when
+    the host lists none. One bot's facts open the step for every bot on the venue and symbol, so one is asked
+    (`BUG-281`)."""
+    for bot_id in sorted(bots):
+        bot = bots[bot_id]
+        if bot.venue is query.venue and bot.symbol == query.symbol:
+            return HostControlRequest(HostControlAction.REFRESH_FACTS, bot_id)
+    return None
 
 
 def _confirmed_venue(bot: BotSnapshot, real_money_confirmed: bool) -> str | None:

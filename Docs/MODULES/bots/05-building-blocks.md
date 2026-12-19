@@ -234,7 +234,13 @@ screen. The parts, from the screen outward:
   in; the Run facts, which have no honest default, fail the read (`NotPublishedError`) and Start keeps waiting.
 - `bots/adapters/remote_host/remote_connection.py` → `connection_of` puts the Connect step's
   `VenueAccountSnapshot` together from the bot's exchange facts, the planner's inputs and the symbol's rules, each
-  with the moment the host read it; with any of them missing it is a `ConnectFailure`, never a snapshot of defaults.
+  with the moment the host read it; with any of them missing it is `bots/contracts/host_not_read.py` →
+  `HostNotRead` (not a `NETWORK` failure: the tab reaches no exchange), never a snapshot of defaults. The
+  dispatcher answers a `HostNotRead` for a connected link by sending the host's `refresh-facts` for the first bot of
+  that venue and symbol (`remote_requests.py` → `refresh_request_of`; `RemoteCommandDispatcher._asking_the_host_to_read`)
+  and putting the host's own sentence in `host_said`; the Connect step words it (`connect_failure_words.py` →
+  `host_not_read_cause`, `HOST_NOT_READ_STATE`) with Retry. The Connect read is the one door that asks: its first
+  read of a bot, Retry and its 60 s timer (a bot that stays unread is asked again at each tick: the price of a query that acts on the host, once per read). The ask is a read-only action (`core/contracts/host_control.py` → `READ_ONLY_ACTIONS`): `shell/vps_link/link_host_control.py` → `LinkHostControl._lost` does not record it as unanswered, so a lost ask never locks the bot's later commands.
 - `bots/adapters/remote_host/remote_requests.py` → `request_of`, `result_of`, `proposal_in` turn each command of
   the screen into the request the `bot` verb of the same name sends (the parity table of `EPIC-045D` is checked
   against it), and the host's reply into the screen's `BotCommandResult` in the host's own words. A Start that

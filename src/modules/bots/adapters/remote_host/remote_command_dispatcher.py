@@ -45,17 +45,24 @@ from Sagittarius_Elite_Warrior.src.modules.bots.adapters.remote_host.remote_quer
 from Sagittarius_Elite_Warrior.src.modules.bots.adapters.remote_host.remote_requests import (
     NothingToSend,
     proposal_in,
+    refresh_request_of,
     request_of,
     result_of,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.assess_bot import (
     AssessBotQuery,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_venue_connection import (
+    GetVenueConnectionQuery,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.use_cases.confirm_bot_resume import (
     ConfirmBotResumeCommand,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_command_result import (
     BotCommandResult,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_not_read import (
+    HostNotRead,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_world import HostWorld
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.remote_host_ports import (
@@ -112,10 +119,41 @@ class RemoteCommandDispatcher(ICommandDispatcher):
         message = input_dto if input_dto is not None else handler_class()
         current = self._world.current()
         try:
-            return self._queries.answer(message, current)
+            answer = self._queries.answer(message, current)
         except QueryNotServedError:
-            pass
-        return self._command(message, current)
+            return self._command(message, current)
+        if isinstance(message, GetVenueConnectionQuery):
+            return self._asking_the_host_to_read(message, current, answer)
+        return answer
+
+    def _asking_the_host_to_read(
+        self, query: GetVenueConnectionQuery, current: HostWorld, answer: object
+    ) -> object:
+        """A Connect read the host has nothing published for asks the host to read (`BUG-281`).
+
+        The tab reads no exchange, so a bot the host's schedule does not reach (a DRAFT has no exposure) stays
+        unread until someone asks. The Connect step is the one door that asks, on its first read, on Retry and on
+        its timer, so the ask is made here, once per such read, and the host's own sentence rides back in the
+        answer. A host that is down is not asked: the command would be refused in words anyway.
+
+        A price knowingly paid: a query that acts on the host, once per such read, so a bot that stays unread is
+        asked again at each of the step's 60 s ticks (one request, one INFO line; the host answers "already fresh"
+        inside 30 s of a read). A read-only ask is never recorded as unanswered when it is lost
+        (`READ_ONLY_ACTIONS`) and does not take the bot's one-command-at-a-time claim: it changes nothing, so it can
+        neither be applied twice nor make a command wait."""
+        if not (isinstance(answer, HostNotRead) and current.connected):
+            return answer
+        request = refresh_request_of(query, {bot.bot_id: bot for bot in current.bots})
+        if request is None:
+            return answer
+        reply = self._control.send(request, COMMAND_WAIT_S)
+        logger.info(
+            "[vps-command] %s on %s: host says %s",
+            request.action.value,
+            request.bot_id,
+            reply.status.value,
+        )
+        return replace(answer, host_said=reply.message)
 
     def _command(self, message: object, current: HostWorld) -> BotCommandResult:
         if isinstance(message, ConfirmBotResumeCommand) and message.proposal is None:

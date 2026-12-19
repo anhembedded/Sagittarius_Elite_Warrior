@@ -13,6 +13,10 @@ import pytest
 from pytestqt.qtbot import QtBot
 from Sagittarius_Elite_Warrior.src.core.contracts.host_control import (
     HostControlAction,
+    HostControlRequest,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.connect_failure_words import (
+    HOST_NOT_READ_STATE,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen import vps_backend
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bot_action_rules import (
@@ -42,6 +46,7 @@ from Sagittarius_Elite_Warrior.tests.unit.modules.bots.ui.bots_screen.bots_answe
 from Sagittarius_Elite_Warrior.tests.unit.shell.vps_link.dispatcher_world import (
     BTC,
     ETH,
+    a_host_that_has_not_read_the_draft,
 )
 from Sagittarius_Elite_Warrior.tests.unit.shell.vps_link.vps_screen import (
     open_vps_screen,
@@ -109,7 +114,8 @@ def test_delete_from_the_menu_reaches_the_hosts_gate_as_the_delete_verb(
     vps.actions.action(vps_command_id(lifecycle_id(BotAction.DELETE))).trigger()
     vps.screen.settle()
 
-    (_, request, _) = tab.host.door.sent[0]
+    # selecting a bot the host has not read asks the host to read it first (`BUG-281`); the delete follows
+    (_, request, _) = tab.host.door.sent[-1]
     assert request.action is HostControlAction.DELETE
     assert request.bot_id == ETH.bot_id
 
@@ -157,3 +163,23 @@ def test_new_bot_requested_by_another_way_still_reads_no_symbols(
 
     assert vps.screen.answers.asked == []
     assert vps.screen.market_sources.asked == []
+
+
+def test_a_bot_the_host_has_not_read_says_so_and_asks_the_host_and_never_blames_the_exchange(
+    tmp_path: Path, qtbot: QtBot
+) -> None:
+    """`BUG-281`: the strip of a freshly added DRAFT, over the real Connect step, dispatcher and bridge."""
+    unread = VpsTabWorld(a_host_that_has_not_read_the_draft()).start()
+    try:
+        vps = open_vps_screen(tmp_path, qtbot, unread)
+        vps.screen.settle()
+        vps.screen.view.model.select_requested.emit(ETH.bot_id)
+        vps.screen.settle()
+
+        strip = vps.screen.view.identity.connection.text()
+        asked = [sent[1] for sent in unread.host.door.sent]
+        assert HOST_NOT_READ_STATE in strip
+        assert "unreachable" not in strip
+        assert HostControlRequest(HostControlAction.REFRESH_FACTS, ETH.bot_id) in asked
+    finally:
+        unread.stop()

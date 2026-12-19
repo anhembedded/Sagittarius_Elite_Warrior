@@ -72,6 +72,11 @@ class HostControlAction(StrEnum):
     REFRESH_FACTS = "refresh-facts"
 
 
+#: The actions that only read: sent twice they do what they do once and change nothing on the host, so a
+#: desktop that loses the answer to one has no outcome to reconcile and records none (`BUG-281`: the VPS tab's
+#: Connect read asks the host with one, and a lost ask must not lock the bot's later commands).
+READ_ONLY_ACTIONS = frozenset({HostControlAction.REFRESH_FACTS})
+
 #: What an acknowledgement's `bot_id` says: it is about the account, not a bot.
 LOSS_CAP_SUBJECT = "loss-cap"
 #: What an add's `bot_id` says: the bot does not exist yet, the host gives it its id.

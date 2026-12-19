@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 
 from Sagittarius_Elite_Warrior.src.core.contracts.host_control import (
     HostControlReply,
     HostControlRequest,
+    HostControlStatus,
 )
 from Sagittarius_Elite_Warrior.src.core.contracts.i_command_dispatcher import (
     ICommandDispatcher,
@@ -41,10 +43,14 @@ from Sagittarius_Elite_Warrior.tests.unit.support.wire.contract.samples_bots imp
     full_bot,
     minimal_bot,
 )
+from Sagittarius_Elite_Warrior.tests.unit.support.wire.contract.samples_operations import (
+    full_host_facts,
+)
 
 BTC = full_bot()  # b-0001, a Futures Testnet bot
 ETH = minimal_bot()  # b-0002, a Spot Testnet draft
 LOCAL_ANSWER = object()
+QUEUED = "the host will read the bot's facts, planner inputs and fills again; each carries the time it was read"
 
 
 class _Local(ICommandDispatcher):
@@ -108,3 +114,20 @@ def a_lost_start_then_back_up() -> tuple[
     tab.wait_up()
     door.release.set()
     return tab, door, dispatcher
+
+
+def a_host_that_has_not_read_the_draft() -> VpsHost:
+    """`BUG-281`: a host whose published facts hold no read of any bot, as with a DRAFT just added to it."""
+    host = VpsHost()
+    document = full_host_facts()
+    host.facts.look_now = replace(
+        host.facts.look_now,
+        document=replace(
+            host.facts.look_now.document,  # type: ignore[arg-type]
+            value=replace(document, facts=replace(document.facts, exchange_reads=())),
+        ),
+    )
+    host.door.reply = HostControlReply(
+        HostControlStatus.DONE, QUEUED, "d" * 32, ETH.bot_id
+    )
+    return host
