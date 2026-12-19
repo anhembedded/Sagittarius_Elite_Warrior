@@ -37,11 +37,17 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_line import HostL
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_kind_catalog import (
     IBotKindCatalog,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_symbol_catalog import (
+    IVenueSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_vps_tab import IVpsTab
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.remote_host_ports import (
     RemoteHostPorts,
 )
-from Sagittarius_Elite_Warrior.src.modules.bots.module import remote_bots_dispatcher
+from Sagittarius_Elite_Warrior.src.modules.bots.module import (
+    remote_bots_dispatcher,
+    remote_symbol_catalog,
+)
 from Sagittarius_Elite_Warrior.src.shell.link_version import link_app_version
 from Sagittarius_Elite_Warrior.src.shell.vps_link.command_reconciler import (
     CommandReconciler,
@@ -183,6 +189,9 @@ class VpsTabSession(IVpsTab):
 
     def opened(self) -> None:
         self.start()
+
+    def symbols(self) -> IVenueSymbolCatalog:
+        return remote_symbol_catalog(self._world)
 
     def host_line(self) -> HostLine:
         if not self._started:

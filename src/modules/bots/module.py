@@ -101,6 +101,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.adapters.remote_host.remote_comm
 from Sagittarius_Elite_Warrior.src.modules.bots.adapters.remote_host.remote_queries import (
     RemoteQueries,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.adapters.remote_host.remote_symbol_catalog import (
+    RemoteSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.lifecycle.bot_executors import (
     BotExecutors,
 )
@@ -157,11 +160,17 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_retry_scheduler 
     IBotRetryScheduler,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_store import IBotStore
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_host_world import (
+    IHostWorld,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_loss_cap_status import (
     ILossCapStatus,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_loss_cap_store import (
     ILossCapStore,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_symbol_catalog import (
+    IVenueSymbolCatalog,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.remote_host_ports import (
     RemoteHostPorts,
@@ -194,6 +203,12 @@ def remote_bots_dispatcher(
     """The Bots screen's doors on another host (`EPIC-047E`): its queries answered from what the host
     published, its commands carried to the host's own gate. The shell, which owns the link, calls this."""
     return RemoteCommandDispatcher(ports, RemoteQueries(kinds))
+
+
+def remote_symbol_catalog(world: IHostWorld) -> IVenueSymbolCatalog:
+    """New bot's symbols in the VPS tab (`EPIC-047J`): the ones the host published, read from the desktop's picture of
+    it and never from an exchange. The shell, which owns the link, calls this."""
+    return RemoteSymbolCatalog(world)
 
 
 class BotsModule(BoundedContextModule):
