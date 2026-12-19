@@ -1,6 +1,6 @@
 # EPIC-047I — The design that lets the VPS Bots tab create a bot from the host's own facts is written, compared and put to the owner
 
-**Status:** 🔵 Planned — not started; the owner starts it when they choose ([decision of 2026-12-19](../DECISION_2026-12-19_the_vps_tab_designs_a_bot_from_the_hosts_own_facts.md) D3)
+**Status:** 🟡 In progress — design written 2026-12-19 (acceptance 1–5, in review); waits for the owner's answer to the [decision record](../DECISION_2026-12-19_the_vps_tab_lists_the_hosts_symbols.md) (acceptance 6)
 **Task type:** Design
 **Reasoning demand:** High — the symbol list must reach the tab without a Binance connection from the desktop, under the host's REST weight ceiling, without a free-text symbol field; three constraints that pull against each other
 **Readiness:** Ready — inputs localised at `ec5a74a8`, the options framed below; the choice between them is this task's work, and it ends at the owner's answer
@@ -63,11 +63,11 @@ All at commit `ec5a74a8` unless stated.
 | CR-6 | A new bot's Connect step completes from the tab | The tab asks the host for the read (the `refresh-facts` verb) and shows the host's answer; the words for "the host has not published this yet" are not a network failure | PRB-5 |
 
 ## 3. Acceptance criteria
-- [ ] 1. §4.1 holds at least the three options below, each scored against CR-1 to CR-5 with the evidence (`path` → `symbol` at a named commit), and one recommendation.
-- [ ] 2. PRB-2 is answered: a table of each editor helper and Plan check, what it reads, and whether the host already serves it (name the query and the wire root), with the cost of each gap.
-- [ ] 3. PRB-5 is answered: where the tab asks the host to read a new bot's facts (the verb exists host-side, `bot refresh-facts`), whether `BUG-281` is fixed in this task's execution child or first on its own, and the words for the unpublished case.
-- [ ] 4. PRB-3 is answered: a recommendation for Save and start and rename in version one, with what the host's door would need.
-- [ ] 5. A decision record in the epic folder, Proposed, with the Constitution check for any default it proposes, and the owner's question in the form of `report-rule.md` §2.
+- [x] 1. §4.1 holds at least the three options below, each scored against CR-1 to CR-5 with the evidence (`path` → `symbol` at a named commit), and one recommendation. — Done: four options (A split in A1/A2) in §4.1 at `b87f2b3`.
+- [x] 2. PRB-2 is answered: a table of each editor helper and Plan check, what it reads, and whether the host already serves it (name the query and the wire root), with the cost of each gap.
+- [x] 3. PRB-5 is answered: where the tab asks the host to read a new bot's facts (the verb exists host-side, `bot refresh-facts`), whether `BUG-281` is fixed in this task's execution child or first on its own, and the words for the unpublished case.
+- [x] 4. PRB-3 is answered: a recommendation for Save and start and rename in version one, with what the host's door would need.
+- [x] 5. A decision record in the epic folder, Proposed, with the Constitution check for any default it proposes, and the owner's question in the form of `report-rule.md` §2.
 - [ ] 6. After the owner answers: the decision record Accepted with the owner's words, and [EPIC-047J](EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) filled to all seven Definition of Ready gates and marked `Ready`.
 
 ## 3a. Reuse
@@ -76,11 +76,60 @@ None: no UI or application need — this task writes documents. The design it pr
 ## 4. Approach
 
 ### 4.1 Selected solution
-Options to compare (the task may add one; it does not drop one without a reason):
-- **OPT-A — the host publishes the venue's symbol list as a file the bridge reads.** The host already holds exchange info for its venues; it writes the tradeable symbols per venue (owner-only, atomic, with a revision), refreshed on a slow schedule inside the D4 ceiling; a new query or root serves it; the tab's picker reads it through an `ISymbolPickerSource` backed by the link.
-- **OPT-B — the picker in the tab reads the desktop's last cached list.** No new host data; but the list is the desktop's own earlier Binance read, of unknown age, and the owner's rule says Binance data comes through the VPS.
-- **OPT-C — keep New bot in the Bots tab and Add to VPS** (today's path), and only lift `NO_NEW_BOT_HERE` to point at it more clearly. Smallest; does not meet the owner's D1.
-- **Recommendation:** written by this task. **Authority:** the owner chooses (the 2026-12-19 record D1 sets the goal, not the mechanism; OPT-A adds REST load and a host file, so it waits for the owner under `ONBOARDING.md` §7).
+
+Everything below was read at `b87f2b3` (master after PR #769). The inputs differ from their `ec5a74a8` description only by the `BUG-281` fix (PR #768), which adds no root and removes no refusal, so no stop condition of §4.3 holds. Citations are `path` → `symbol`.
+
+**What step 1 found, and the one option added.** The host publishes no venue-wide symbol list under any name (`SymbolRulesRead` is recorded only for the symbols of existing bots: `exchange_bot_read_refresh.py` → `ExchangeBotReadRefresh.refresh_static`), so the pre-authorised fallback does not apply. But the host **already downloads the whole list once a day** and discards all but its bots' symbols (`futures_metadata_provider.py` → `FuturesMetadataProvider.refresh` puts every entry in the cache; `vps_refresh_work.py` → `STATIC_EVERY_S`). OPT-A is therefore cheaper than the task assumed, and it splits into two forms: **A2** a file of its own, **A1** a field in the existing `host-reads.json` (`exchange_reads.py` → `HostExchangeReads`, whose docstring names this extension). OPT-B and OPT-C stand as written.
+
+| Criterion | OPT-A2 — own file `state/venue-symbols.json` | OPT-A1 — field in `host-reads.json` | OPT-B — desktop's stored list | OPT-C — keep Add to VPS |
+| :--- | :--- | :--- | :--- | :--- |
+| **CR-1** no Binance from the desktop | **Pass.** The tab reads the host's world through a `RemoteSymbolCatalog` in `adapters/remote_host/`, whose import closure the guard walks (`test_the_vps_tab_reaches_no_binance_client.py` → `_REMOTE_HOST`); the zero-call test (`test_the_vps_tab_opens_no_connection_to_the_exchange.py`) stays unchanged | **Pass**, same | **Pass the two tests, fail the rule.** `vps_dependencies` keeps `local.symbols` = `SymbolCatalogService`, which calls `IExchangeClient.get_available_symbols` when the stored copy is empty (`list_available_symbols/handler.py` → `SymbolCatalogService.list_symbols`); it needs a read-only wrapper with no fallback to be safe, and still is not "from the host" (2026-10-27 §1 row "the symbol picker … new: published by the host") | **Pass** (no change) |
+| **CR-2** host REST weight | **≈ 0 extra on a venue that has a bot** (the daily read exists). A venue with no bot adds one static read a day: **1 weight** Futures (measured on testnet, 2026-10-27 §4 A5), **20** Spot (recorded in `listed_symbols.py` module docstring; not re-measured). Against the D4 ceiling of **72 per minute Futures / 180 Spot** (3 % of 2 400 / 6 000: `venue_sessions.py` → `FUTURES_WEIGHT_LIMIT`, `exchange_call_policy.py` → `SPOT_WEIGHT_LIMIT`), at most four enabled venues (`TradingVenue`: two Futures at 1, two Spot at 20): **≤ 42 weight a day in all**, each read `ROUTINE` priority (waits at the 70 % line, never touches the exit reserve) and charged to the ceiling | same as A2 | **0** on the host (the desktop's own read on a cache miss is the problem, not a host cost) | **0** |
+| **CR-3** freshness | **≤ 24 h** by the schedule (`STATIC_EVERY_S`), shown with the file's age; brought forward when a bot is asked for, at most once per 300 s (`ASKED_STATIC_MIN_S`). A new listing waits up to a day; a delisted symbol cannot start (`symbol_status_gate.py` → `SymbolStatusGate`) | same | **Unknown**: the stored file has no timestamp (`json_symbol_catalog_repository.py`) | The Bots tab's own picker (a stored copy; a refresh button reads Binance) |
+| **CR-4** reuse | **Full:** `NewBotDialog`, `NewBotSymbols`, `SymbolPickerOverlay` untouched; a second `ISymbolCatalog`; no free-text field (`BUG-155`) | same | Full | Full (nothing new) |
+| **CR-5** size, files touched (≈ estimate, counted from the grep of the existing document: the reads document is named in 7 `src/` files, the market-data document in 6) | **≈ 15 `src/`**: a new document contract, `wire_roots`, `vps_feed_host`, `link.py`, `host_event_publisher`, `link_host_world`, `HostWorld`, `RemoteSymbolCatalog`, `vps_backend` + preview, `IBotReadRefresh` + `ExchangeBotReadRefresh` (static for every enabled venue, the list out), `vps_facts_refresher` (`_sync`), the parser and cache enumerator (contract type kept; `ISymbolOrderMetadataCache` has 3 implementers to keep complete) | **≈ 12**: no new document, wire root or link route; the same refresher, parser and tab files | **≈ 4** | **1** (the sentence) |
+| **Constraint: D4 weight and exit reserve** | holds | holds | n/a | n/a |
+| **Constraint: mainnet start asks the venue name** | unchanged (`TypedVenueConsent`) | unchanged | unchanged | unchanged |
+| **Owner's goal (2026-12-19 D1)** | **Met** | **Met** | Met in letter, not in the source rule | **Not met** (the status quo) |
+
+**Why A2 over A1.** Same scores except size of files touched and of what is written. A1 puts names for up to four venues in a file the host rewrites on every five-second change and heartbeat (`host_reads_document.py` → `HOST_READS_POLL_SECONDS`, `HOST_READS_HEARTBEAT_SECONDS`) and the bridge reloads in each snapshot, beside fills that change often; the symbol list changes once a day. Hundreds to low thousands of names per venue is an ≈ estimate (not measured: the author's region cannot reach the mainnet endpoint, 2026-10-27 A2) that 047J's first step measures. A1 is the fallback if the owner prefers three files fewer.
+
+**Two traps found that the task did not list; both are inside A's cost, neither breaks an invariant.**
+1. *The first bot on a venue.* The static read runs only for a venue with an exposed bot or an asked bot (`vps_facts_refresher.py` → `_sync`, `_ask_for_the_rules`): on a host with no bot on a venue there is no list, so New bot could not create the first one. The schedule must cover every enabled venue.
+2. *The rule for "tradeable".* The desktop lists `TRADING` perpetuals only (`market_data/adapters/binance/client.py` → `get_available_symbols`); the trading cache holds `status` but no contract type (`symbol_order_metadata.py` → `SymbolOrderMetadata`). One shared function, not a copy (P3): decision D3.
+
+**Recommendation: OPT-A2.** It is the only option that meets both the owner's goal and the 2026-10-27 rule that every Binance-derived fact reaches the tab from the host; it adds no Binance traffic on a venue that already has a bot; the one reader pattern (`HostReadsDocument`, `MarketDataDocument`) is in the tree. **Authority:** the owner chooses (the 2026-12-19 record D1 sets the goal, not the mechanism; A adds a host file and, on an empty venue, a read, so it waits for the owner under `ONBOARDING.md` §7). Decision record: [DECISION_2026-12-19_the_vps_tab_lists_the_hosts_symbols.md](../DECISION_2026-12-19_the_vps_tab_lists_the_hosts_symbols.md), Proposed.
+
+#### PRB-2 — what each editor helper reads, and whether the host serves it
+
+A bot made in the tab is a DRAFT on the host, and every helper below works on **that selected bot**, so each read is "the bot's venue and symbol". "Served" means answered by `remote_queries.py` → `RemoteQueries.answer` from a file the host publishes.
+
+| Helper or check | What it reads (`path` → `symbol`) | Query → wire root | Served by the host today? | Cost of the gap |
+| :--- | :--- | :--- | :--- | :--- |
+| The New bot dialog's symbol list | `new_bot_symbols.py` → `NewBotSymbols` → `ISymbolCatalog.list_symbols` | none | **No.** No query, no root | PRB-1: OPT-A (≈ 15 `src/` files) |
+| The New bot dialog's venues | `bot_venues.py` → `BotVenues.new_bot` → `GetVenueChoicesQuery` | `GetVenueChoicesQuery` → `sew.venue-choices/1` (`_choices`) | **Yes** | none |
+| The dialog's kinds, favourites, recents | `IBotKindCatalog` (pure code); `SymbolPreferences` (the desktop's own file) | none | not host facts | none (no exchange read) |
+| Suggest from ATR / from Bollinger | `grid_editor_parts.py` → `suggest_for` over `PlannerMarket.atr_range`, `.bollinger`, `.terms`, `.market`, the account and the risk | `GetPlannerMarketQuery` → `sew.planner-market/1` (`_planner`, from the host's `BotPlannerRead` in `host-reads.json`, `sew.host-reads-document/1`) | **Yes, once the host has read that bot** (`ReadKind.PLANNER`; an asked round carries it: `vps_refresh_work.py` → `ASKED_ROUND`). Gap: a symbol no bot has yet; the editor opens on a created bot, so none in practice | the tab asks the host to read (PRB-5); ≈ 125 planning weight a round (`vps_refresh_costs.py` → `PLANNING_WEIGHT`: facts 20 + candles 50 + planner 25 + fills 30; a cold facts read costs more, 2026-10-27 §4), which at the Futures ceiling of 72 a minute is about two minutes before the first answer, ≈ estimate, 047J's owner step times it |
+| Fit levels | `bot_chart.py` → `BotChart.fit_levels`: the overlay's own lines and bands, no read; the chart's closed candles | `sew.candle-window/1` (bridge call over `IBridgeCandles`); the forming candle `MarketDataDocument.symbols` (`sew.market-data-document/1`) | **Yes** for the closed candles; a DRAFT has no live stream (`BotPriceWatch` streams the bots not at rest) so no live price: the tab says "not published by the host" | none for Fit levels; a draft's chart is not live |
+| Plan rows' checks, account and risk | `selected_bot.py` (account, risk); `fenced_reads.py` → `BotQueries.exchange`, `.risk` | `GetExchangeFactsQuery` → `sew.exchange-facts/1`, `sew.venue-snapshot/1`; `GetPlanRiskFactsQuery` → `sew.plan-risk-read/1` (`plan_risk_of`) | **Yes**, from `host-facts.json` once the facts round has run | as above |
+| Plan rows' checks, run facts (leases, venue enabled, caps) | `BotQueries.run_facts` | `GetBotRunFactsQuery` → `sew.bot-run-facts/1` (`_run_facts`, from `host_run_facts`) | **Yes**; raises `NotPublishedError` until the facts file is live | none |
+| Parameter checks that judge no exchange | `IBotKind.parameter_problem` | none | local pure code | none |
+| Precision of orders and fills | `selected_bot_precisions.py` over `PlannerMarket.terms` | `GetPlannerMarketQuery` | **Yes** (as the planner) | none |
+| Connect step | `connect_step.py` → `GetVenueConnectionQuery` | `sew.venue-connection/1`, `sew.connection-read/1` (`remote_connection.py` → `connection_of`) | **Yes**; `HostNotRead` until read; see PRB-5 | none after `BUG-281` |
+
+No helper needs a Binance read; the one gap is the symbol list. No command changes a bot's symbol (`remote_requests.py` → `request_of` has none), which matches D6 of the 2026-10-27 record.
+
+#### PRB-5 — answered by `BUG-281` (PR #768, merged `a25d7f8`)
+
+For a bot created in the tab, the path is already: the tab selects the new DRAFT, the Connect step asks `GetVenueConnectionQuery` (`connect_step.py`); `remote_connection.py` → `connection_of` answers `HostNotRead` (`host_not_read.py`) when nothing is published; `remote_command_dispatcher.py` → `RemoteCommandDispatcher._asking_the_host_to_read` sends the host's `refresh-facts` built by `remote_requests.py` → `refresh_request_of` (the first bot by id on that venue and symbol) and puts the host's own sentence in `HostNotRead.host_said`; `connect_failure_words.py` words it as "the host has not read this bot yet", not as a network failure; `vps_facts_refresher.py` → `_ask_for_the_rules` brings the venue's static read forward (no more often than `ASKED_STATIC_MIN_S` = 300 s) and an asked bot gets `ASKED_ROUND`. The owner saw this work on a real host for an Add to VPS bot; a tab-created bot reaches the host by the same `add`, so the path is the same. **What 047J still has to add:** a test that composes create-in-tab → select → Connect over the fake host and sees `refresh-facts` sent once; nothing in the production path. The only new interaction is trap 1 above (the first bot on a venue), which is part of OPT-A.
+
+#### PRB-3 — Save and start, rename: recommendation for version one
+
+**Keep both refused** (decision D2, a default). Why: each is one command, one audit line, one gate on the host (`remote_requests.py` module docstring); `Save and start` is an `edit` followed by a `start`, and the in-process Start saves the edits only if the bot is ready with them, which two requests cannot promise (`NOT_CARRIED_START_EDITS`). For a new bot the name is set in `NewBotDialog` and travels in `add` (`_add`), so rename is rarely needed. The cost is one extra click.
+
+What the host's door would need to lift them later (a decision for the owner, not built here):
+- **Save and start:** a new action word, or `set` accepted with `start`, in `host_command_codec.py` (the codec states `set` is "refused for any other action"); the executor `bot_host_command_executor.py` maps it to one use case under `BotCommandLock` so it is one audit line; an older host reads the new word as malformed and executes nothing (the codec's "Older hosts" rule: REJECTED, never half-applied), so the tab must check the host's `hello` build first.
+- **Rename:** a `name` on `edit` (or a `rename` action), and the identity rule of `add_bot_for_host/handler.py` (no bot with this name on this venue) applied under the same lock.
 
 ### 4.2 Plan
 | Step | Target (path and symbol) | Action | Expected result |
@@ -109,14 +158,20 @@ Options to compare (the task may add one; it does not drop one without a reason)
 ## 6. Verification
 | AC | Check | Tier | Expected result | Evidence | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1–4 | A reader opens each cited `path` → `symbol` at the named commit | manual | every citation resolves and says what §4.1 claims | Not done | Not done |
-| 4 | `python3 scripts/check_skill_prompt_references.py` and `PYTHONPATH=.. python -m pytest tests/unit/test_task_board_is_consistent.py -q` | document guards | exit 0 | Not done | Not done |
-| 5 | The owner's answer quoted in the record; 047J's seven DoR sections filled | manual | `Readiness: Ready` on 047J with no open fork | Not done | Not done |
+| 1–4 | A reader opens each cited `path` → `symbol` at `b87f2b3` | manual | every citation resolves and says what §4.1 claims | The author read every file cited in §4.1 and the decision record at `b87f2b3` (2026-12-19); a reviewer session re-reads them (PR comment) | Author: done; independent: pending |
+| 4 | `python3 scripts/check_skill_prompt_references.py` and `PYTHONPATH=.. python -m pytest tests/unit/test_task_board_is_consistent.py -q` | document guards | exit 0 | See the PR's Verification section | See PR |
+| 5 | The owner's answer quoted in the record; 047J's seven DoR sections filled | manual | `Readiness: Ready` on 047J with no open fork | Not done: waits for the owner (acceptance 6) | Not done |
 
-- **Review:** documentation-only, so no reviewer session unless the owner asks; the owner's answer is the gate.
+- **Review:** the owner asked for a design review of this PR before the question reaches them (docs-only PRs normally get none); one reviewer session, its verdict one PR comment.
 
 ## 7. Docs touched
 None under `Docs/`, because this task decides; `Docs/MODULES/bots/` and `SPEC-018` change with 047J's code.
 
 ## Notes
 Rewritten 2026-12-19 in the contract format the owner adopted the same day (`.claude/skills/execute-task/references/task-contract.md`). Facts found while rewriting, at `ec5a74a8`: the write path (`add`, `edit`, delete, move) already exists in `remote_requests.py`; the only missing source for New bot is the venue's symbol list. No code written.
+
+## Implementation notes (2026-12-19, author session)
+- **Established, at `b87f2b3`:** no venue-wide symbol list is published; the host already reads the whole `exchangeInfo` daily and keeps only its bots' symbols in `host-reads.json`; the static read is scheduled only for a venue with an exposed or asked bot; the trading cache has no enumerator and no contract type; the desktop's stored list has no timestamp and falls to Binance when empty. Every editor helper but the symbol list is served by an existing query and root (PRB-2).
+- **Not established:** the size of a venue's name list on the wire (≈ estimate, 047J measures it); Spot `exchangeInfo` weight 20 is the tree's recorded figure, not re-measured; the time to the first Plan check on a new bot (≈ two minutes at the Futures ceiling by planning weights) is not timed on a real host.
+- **Not done:** acceptance 6 (the owner's answer, 047J to `Ready`). 047J's readiness is untouched.
+- **Docs touched:** none under `Docs/`; the design changes `Docs/MODULES/bots/` with 047J's code.
