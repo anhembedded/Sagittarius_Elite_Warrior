@@ -9,6 +9,7 @@ A read that fails leaves the last good one in place: `refresh` reports it in `Re
 and records nothing, and the refresher keeps the last snapshot and its `read_at`.
 
 @par Extension cases
+  · the account's own figures (an equity, a margin ratio) - one more field of `AccountRead`;
   · another scope (the funding history) - one member of `RefreshScope` and one read in the adapter.
 """
 
@@ -80,3 +81,8 @@ class IBotReadRefresh(ABC):
     @abstractmethod
     def refresh_static(self, venue: TradingVenue) -> RefreshOutcome:
         """Read the venue's exchange info again and keep the filters of its bots' symbols. Never raises."""
+
+    @abstractmethod
+    def refresh_account(self, venue: TradingVenue) -> RefreshOutcome:
+        """Read the venue's account once, whichever bots are on it and whatever their state (`BOT-241`), and keep what
+        it says (the quote balance and the key's permission). Never raises."""

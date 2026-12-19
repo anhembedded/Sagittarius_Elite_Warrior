@@ -949,6 +949,7 @@
 ["", "[vps-world] a bot of the host could not be read by this build"],
 ["dds", "[vps-world] epoch ", ": ", " bots, files ", ""],
 ["sss", "a ", " read of ", " raised: ", ""],
+["ss", "account of ", " not read: ", ""],
 ["sss", "executionReport  ", "  ", "  qty ", ""],
 ["ds", "public address not read from ", " services: ", " [public-ip]"],
 ["", "public address read from a service [public-ip]"],

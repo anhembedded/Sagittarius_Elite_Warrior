@@ -6,6 +6,7 @@ import threading
 from collections.abc import Collection
 
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_reads import (
+    AccountRead,
     BotFillsRead,
     BotPlannerRead,
     HostExchangeReads,
@@ -24,6 +25,7 @@ class LatestExchangeReads(ILatestExchangeReads):
         self._planner: dict[str, BotPlannerRead] = {}
         self._fills: dict[str, BotFillsRead] = {}
         self._rules: dict[tuple[str, str], SymbolRulesRead] = {}
+        self._accounts: dict[str, AccountRead] = {}
 
     def record_planner(self, read: BotPlannerRead) -> None:
         with self._lock:
@@ -37,6 +39,10 @@ class LatestExchangeReads(ILatestExchangeReads):
         with self._lock:
             self._rules[(read.venue.value, read.symbol)] = read
 
+    def record_account(self, read: AccountRead) -> None:
+        with self._lock:
+            self._accounts[read.venue.value] = read
+
     def retain(self, bot_ids: Collection[str]) -> None:
         with self._lock:
             for held in (self._planner, self._fills):
@@ -45,13 +51,15 @@ class LatestExchangeReads(ILatestExchangeReads):
 
     def latest(self) -> HostExchangeReads:
         with self._lock:
-            planner, fills, rules = (
+            planner, fills, rules, accounts = (
                 dict(self._planner),
                 dict(self._fills),
                 dict(self._rules),
+                dict(self._accounts),
             )
         return HostExchangeReads(
             planner=tuple(planner[key] for key in sorted(planner)),
             fills=tuple(fills[key] for key in sorted(fills)),
             symbol_rules=tuple(rules[key] for key in sorted(rules)),
+            accounts=tuple(accounts[key] for key in sorted(accounts)),
         )

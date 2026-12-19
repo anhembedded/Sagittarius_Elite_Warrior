@@ -1,16 +1,15 @@
 # BOT-241 — The account is read once per venue on its own cadence and published
 
-**Status:** 🔵 Backlog
+**Status:** ✅ Done (2026-12-19)
 **Task type:** Execution
 **Reasoning demand:** High — a new read kind spends a venue's weight beside the bots' orders, and the file, the port and the tab's line change together.
-**Readiness:** Ready — the seven Definition-of-Ready gates are filled below; the owner accepted the decision (D1 to D4) and sees this plan before code is written.
-**Priority:** P2
-**Board:** Read each venue's account once on its own cadence (15 s Futures, 30 s Spot, a setting), bots at rest included, publish it beside the planner reads, and let the Connect line take its balance from it (E4 of the 2026-12-19 venue-account decision).
+**Readiness:** Ready — the seven Definition-of-Ready gates are filled below; the owner accepted the decision (D1 to D4) and saw this plan (pull request #780).
+**Board:** Every venue with a stored bot, a bot at rest included, has its account read once on its own cadence (Futures 120 s, Spot 60 s, floors 15 s and 30 s) and published as `accounts`; the Connect line takes its balance from it, so a draft follows the exchange (E4 of the 2026-12-19 venue-account decision).
 **Source:** the owner, 2026-12-19: *"duyệt hết làm đi"* ([decision record](../epics/EPIC-047_vps_bots_tab/DECISION_2026-12-19_a_venues_account_is_read_once_and_shared.md), D1 to D4, child E4); the trigger is the line "Spot Mainnet: Connected · 140.33 USDT available" that stayed through a balance change.
 **Risk:** 🟡 — a new routine read on the venue's weight, inside D4's ceiling (`BUG-216`, `BUG-247`); an added field in a wire file older hosts do not write.
 **Complexity:** L — one read kind, one port method, one record, one file field, one tab function, a setting, two docs and a runbook row; each is small, the number of places is the size.
 **Epic (optional):** [EPIC-047](../epics/EPIC-047_vps_bots_tab/README.md)
-**Depends on:** `BOT-240` (PR #779) merged: its test pins the weight this task must not raise.
+**Depends on:** `BOT-240` (merged): its test pins the weight this task must not raise.
 
 ---
 
@@ -55,11 +54,11 @@ A draft's account line is built by `remote_connection.py` → `connection_of` fr
 | CR-7 | The exit guards read as before | `test_the_weight_reserve_keeps_the_exit_guards_reading_on_the_fake_exchange` unchanged and green |
 
 ## 3. Acceptance criteria
-- [ ] 1. A venue with a stored bot, at rest or not, has its account read on the cadence of its market (default 15 s Futures, 30 s Spot, settings `operations.vps_account_refresh_interval_futures_s` and `…_spot_s`, never below the interval the ceiling allows), and the result is in `host-reads.json` as `accounts`.
-- [ ] 2. The Connect line for a draft shows the balance of the venue's latest account read; with no `accounts` (an older host) it falls back to a bot's facts as today.
-- [ ] 3. A failed account read keeps the last record and says which part failed without the exchange's words.
-- [ ] 4. `CEILING` of the cost test does not rise; the new job's weight is charged to the ceiling and measured from the header.
-- [ ] 5. Runbook §14 gains a row that reads the line on a real host after a balance change; the design pages name the new job, the record and the setting.
+- [x] 1. A venue with a stored bot, at rest or not, has its account read on the cadence of its market (default 120 s Futures, 60 s Spot, settings `operations.vps_account_refresh_futures_s` and `…_spot_s`, never below 15 s and 30 s), and the result is in `host-reads.json` as `accounts`.
+- [x] 2. The Connect line for a draft shows the balance of the venue's latest account read; a venue the host has not read yet answers from a bot's own facts, and the newer of the venue's account and a bot's own facts is shown. Host and desktop run one revision: the wire codec refuses a document with a field missing or extra (`wire_codec.py`), so no older host is answered for.
+- [x] 3. A failed account read keeps the last record and says which part failed without the exchange's words.
+- [x] 4. `CEILING` of the cost test does not rise; the new job's weight is charged to the ceiling and measured from the header.
+- [x] 5. Runbook §14 gains a row that reads the line on a real host after a balance change; the design pages name the new job, the record and the setting.
 
 ## 3a. Reuse
 `refresh_static` and `_static_due` are the template (a venue-scoped job); `RecordedVenueFacts` and `ILatestExchangeReads` are the record's home; `check_connection` is the read (`ports.account_snapshot`), the one the facts read already makes. No new mechanism; `BoundedAgeReading` is E7's.
@@ -91,17 +90,27 @@ A draft's account line is built by `remote_connection.py` → `connection_of` fr
 ## 6. Verification
 | AC | Check | Tier | Expected result | Evidence | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | a refresher test on the simulated clock: a DRAFT bot on a venue gets an account read each cadence | unit | `accounts` has a `read_at` within one cadence | Not done | Not done |
-| 1 | the composed host over the fake exchange, a DRAFT bot, `host-reads.json` | integration | `accounts` filled for the venue | Not done | Not done |
-| 2 | `connection_of` with and without `accounts`; the wire round trip with and without the field | unit | the draft's balance is the account's; an old file decodes | Not done | Not done |
-| 3 | a raising `check_connection` | unit | last record kept, a word, no exchange text in the outcome | Not done | Not done |
-| 4 | `test_the_weight_ceiling_holds` and E2's cost test | unit, integration | green, `CEILING` not raised | Not done | Not done |
-| 5 | `python3 scripts/check_skill_prompt_references.py`, the module-doc citation guard | doc guard | `OK` | Not done | Not done |
+| 1 | `test_a_venue_with_only_a_draft_has_its_account_read_on_the_cadence`, `test_five_bots_on_one_venue_cost_one_account_read_a_cadence_as_one_bot_does`, `test_a_venue_with_no_bot_has_no_account_read`, `test_a_faster_cadence_reads_more_and_never_below_the_floor` | unit | the account of a venue with a draft is read each cadence, once for five bots, never for a venue with no bot, never faster than the floor | `tests/unit/modules/operations/vps_feed/`: 57 passed | Passed |
+| 1 | `test_five_drafts_cost_one_account_request_and_the_read_is_held` (Futures, Spot) | integration | one account request for five drafts; `accounts` holds the venue with the outcome's `read_at` | `tests/integration/modules/bots/` | Passed |
+| 2 | `test_a_draft_with_no_facts_of_its_own_is_connected_with_the_venues_balance` and its three siblings | unit over the bridge | the draft is connected with the venue's balance, `read_at` and flag; a venue not read yet is still "not read"; the newer of the venue's account and a bot's own facts wins; another venue's account is never used | with `_venue_account_of` bypassed the first test failed; restored, 3 passed | Passed |
+| 2 | the wire round trip with `accounts` | unit | a document with the field decodes and re-encodes equal (a document without it is refused by design: one revision) | `tests/unit/support/wire`: green with `accounts` in `full_host_reads` | Passed |
+| 3 | `test_a_failed_read_says_which_part_and_leaves_the_last_good_one` (Futures, Spot) | integration | `problem` is "the account was not read", holds none of the exchange's words, the last record stays | with a queued 500 on `/account` | Passed |
+| 4 | `test_the_account_job_with_five_bots_keeps_every_minute_inside_the_ceiling`; E2's `CEILING` test | unit, integration | inside 72 plus one read; no ceiling raised | green; `CEILING` unchanged | Passed |
+| 1 | `test_the_account_cadences_are_read_from_the_config_and_judged` | unit | each market takes its key, below the floor is raised with a note, not positive falls back to the default | 4 cases | Passed |
+| 3 | `test_the_read_is_refused_inside_an_exit_guards_scope_and_sends_nothing` (Futures, Spot) | integration | outside ROUTINE the read sends no request | meter empty | Passed |
+| 5 | `python3 scripts/check_skill_prompt_references.py`, the module-doc citation guard | doc guard | `OK`; 97 passed | the first citation read two files as one symbol and was fixed | Passed |
 
 - **Review:** a reviewer session (a code PR touching the host's weight), by default.
+- **Not verified:** a real host (runbook §14.6 row 19), the Spot account read's measured weight (the fake charges the documented weights), and the cost of the Futures position-mode read inside `check_connection`, which the simulation does not model.
 
 ## 7. Docs touched
 `Docs/MODULES/bots/06-runtime.md` (the job beside the static read), `Docs/MODULES/bots/07-deployment.md` (the setting, the file field), `Docs/OPERATIONS/headless_runbook.md` §14 (a row), the decision record's §9.
 
 ## Implementation notes (written when done)
-Not done.
+- **The default cadence is not D3's figure.** D3 says "at least 15 s on Futures and 30 s on Spot". Those are the floors (a setting below them is raised). The defaults are **120 s on Futures and 60 s on Spot**: a Futures `check_connection` also reads the position mode (30 weight, cached 60 s in `PositionModeMemory`), so a 30 s cadence costs about 44 of the 72 a minute, and the first simulation with the account job at 30 s stretched a lone bot's refresh gap from 140 s to 152 s. The record's D3 is read as a floor.
+- **One revision.** The wire codec refuses a missing or an extra field, so a document with `accounts` is not readable by an older desktop nor an older document by this one: host and desktop are updated together (review round 1, S1; the first draft promised a fallback to an older host that cannot exist).
+- **Not the per-bot saving yet.** The account is still read again inside every bot's facts read; E7 removes that. This task only makes the account the venue's, for bots at rest too.
+- **The price and the fee on a draft's line** are still its planner's, read when the planner was last read; the line says when the *account* was read. A draft's planner on the schedule is E5.
+- **A light read would help.** The balance and the key's flag need `futures_account` only (5), not the position mode; a port that returns just that would cut the Futures read from about 37 to 7. A follow-up for `trading`, not done here.
+- **The pacing tests** run the account job at cost 0 (`SimulatedSource(account_cost=0)`), since they are about the bots' reads; the job's own tests give it a cost.
+- `vps_facts_refresher.py` was at the 400-line ceiling, so the due times of the account job live in `VenueDues` (`vps_refresh_work.py`).

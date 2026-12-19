@@ -103,7 +103,10 @@ class SimulatedVenue(IVenueWeightMeter):
 
 
 class SimulatedSource(IBotReadRefresh):
-    """The host's reads, with a true cost per scope; records every call and when it happened."""
+    """The host's reads, with a true cost per scope; records every call and when it happened.
+
+    The account read costs nothing unless a test gives it a cost (`account_cost`): the pacing tests are about the
+    bots' reads, and the account job has its own tests (`test_a_venues_account_is_read_once_on_its_own_cadence.py`)."""
 
     def __init__(
         self,
@@ -115,6 +118,7 @@ class SimulatedSource(IBotReadRefresh):
         fills_cost: int = 30,
         static_cost: int = 5,
         candles_cost: int = 25,
+        account_cost: int = 0,
     ) -> None:
         self.venue = venue
         self.cost = {
@@ -123,6 +127,7 @@ class SimulatedSource(IBotReadRefresh):
             "fills": fills_cost,
             "static": static_cost,
             "candles": candles_cost,
+            "account": account_cost,
         }
         self.exposed = [f"bot{i:03d}" for i in range(bots)]
         self.at_rest: list[str] = []
@@ -154,6 +159,11 @@ class SimulatedSource(IBotReadRefresh):
     def refresh_static(self, venue: TradingVenue) -> RefreshOutcome:
         self.calls.append((self.venue.clock.seconds, venue.value, "static"))
         self.venue.spend(self.cost["static"], ours=True)
+        return RefreshOutcome(datetime(2026, 10, 27, tzinfo=UTC))
+
+    def refresh_account(self, venue: TradingVenue) -> RefreshOutcome:
+        self.calls.append((self.venue.clock.seconds, venue.value, "account"))
+        self.venue.spend(self.cost["account"], ours=True)
         return RefreshOutcome(datetime(2026, 10, 27, tzinfo=UTC))
 
     def reads_of(self, scope: str) -> int:

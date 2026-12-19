@@ -14,6 +14,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Collection
 
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_reads import (
+    AccountRead,
     BotFillsRead,
     BotPlannerRead,
     HostExchangeReads,
@@ -33,6 +34,10 @@ class ILatestExchangeReads(ABC):
     @abstractmethod
     def record_rules(self, read: SymbolRulesRead) -> None:
         """Replace the venue's and symbol's rules. Never raises."""
+
+    @abstractmethod
+    def record_account(self, read: AccountRead) -> None:
+        """Replace the venue's account read (`BOT-241`). Never raises."""
 
     @abstractmethod
     def retain(self, bot_ids: Collection[str]) -> None:

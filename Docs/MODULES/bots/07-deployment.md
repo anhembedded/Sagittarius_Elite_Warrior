@@ -179,6 +179,18 @@ read (`BUG-281`), and an asked bot also brings its venue's static read (the symb
 unless one ran in the last 300 s (`FactsRefresher._ask_for_the_rules`, `ASKED_STATIC_MIN_S`): the schedule creates that read only for a venue with an exposed bot, so a host
 holding only DRAFTs would otherwise never publish the rules the Connect step needs.
 
+**The account is the venue's, read once (`BOT-241`).** A venue that has a stored bot, one at rest included, has its account
+read on its own cadence by a venue job beside the static read (`operations/application/vps_facts_refresher.py` →
+`FactsRefresher._candidate`; its due times are `operations/application/vps_refresh_work.py` → `VenueDues`; the read is
+`bots/application/services/host_reads/exchange_bot_read_refresh.py` → `ExchangeBotReadRefresh.refresh_account`). The cadence is a
+setting per market, `operations.vps_account_refresh_futures_s` (120 s) and `operations.vps_account_refresh_spot_s` (60 s), never below
+15 s and 30 s (`operations/contracts/vps_feed_settings.py` → `ACCOUNT_LOWEST_FUTURES_S`, `ACCOUNT_LOWEST_SPOT_S`), because a Futures read
+carries the position mode (30 weight a minute) and a Spot read about 26. The result is an `AccountRead` in `HostExchangeReads.accounts`
+(`bots/contracts/exchange_reads.py`), written to `state/host-reads.json`; the Connect step's line takes its balance, the key's flag and
+its `read_at` from it (`bots/adapters/remote_host/remote_connection.py` → `connection_of`), and the newer of that and a bot's own facts wins; a venue the host has not read yet answers from the bot's own facts. The file is a wire
+document (the codec refuses a field missing or extra), so host and desktop run one revision. A failed account read is logged at DEBUG
+and shows in the refresher's report; the last good read stays. The price and the fee on that line are still the planner's, as old as the bot's last planner read.
+
 **What it cannot do.** The `market_data` REST client does not pass `ExchangeCallPolicy`, so a candle backfill would not be
 seen by the gate or the header: it is charged to the ceiling by estimate (50 weight a symbol sync), see below. The host streams the
 1m kline only, so the forming candles of longer timeframes are partial after a start.

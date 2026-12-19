@@ -10,6 +10,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_facts import 
     ExchangeUnavailable,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_reads import (
+    AccountRead,
     BotFillsRead,
     BotPlannerRead,
     HostExchangeReads,
@@ -169,6 +170,18 @@ def full_host_reads() -> HostReadsDocument:
                             Decimal("0.2"), Decimal(5), Decimal("0.2"), Decimal(5)
                         ),
                     ),
+                ),
+            ),
+            accounts=(
+                AccountRead(
+                    TradingVenue.SPOT_TESTNET,
+                    WRITTEN,
+                    "USDT",
+                    Decimal("140.33"),
+                    True,
+                ),
+                AccountRead(
+                    TradingVenue.FUTURES_TESTNET, WRITTEN, "USDT", Decimal(0), None
                 ),
             ),
         ),

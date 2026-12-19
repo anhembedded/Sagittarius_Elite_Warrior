@@ -42,9 +42,14 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.i_operations_clo
     IOperationsClock,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.vps_feed_settings import (
+    ACCOUNT_DEFAULT_FUTURES_S,
+    ACCOUNT_DEFAULT_SPOT_S,
+    ACCOUNT_LOWEST_FUTURES_S,
+    ACCOUNT_LOWEST_SPOT_S,
     CEILING_DEFAULT_PCT,
     REFRESH_INTERVAL_DEFAULT_S,
     VpsFeedSettings,
+    judged_account_interval,
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.i_mark_board import (
     IMarkBoard,
@@ -110,9 +115,43 @@ def _settings(container: IContainer) -> VpsFeedSettings:
         ),
         log_enabled=bool(config.get(ConfigKeys.OPERATIONS_VPS_LOG_ENABLED.value, True)),
     )
+    settings = with_account_intervals(settings, config)
     for note in settings.notes:
         logger.warning("[vps-feed] setting adjusted: %s [vps-feed-setting]", note)
     return settings
+
+
+def with_account_intervals(
+    settings: VpsFeedSettings, config: IConfig
+) -> VpsFeedSettings:
+    """`BOT-241`: the two account-read cadences, each judged against the owner's floor (D3)."""
+    futures, futures_note = judged_account_interval(
+        float(
+            config.get(
+                ConfigKeys.OPERATIONS_VPS_ACCOUNT_REFRESH_FUTURES_S.value,
+                ACCOUNT_DEFAULT_FUTURES_S,
+            )
+        ),
+        ACCOUNT_LOWEST_FUTURES_S,
+        ACCOUNT_DEFAULT_FUTURES_S,
+    )
+    spot, spot_note = judged_account_interval(
+        float(
+            config.get(
+                ConfigKeys.OPERATIONS_VPS_ACCOUNT_REFRESH_SPOT_S.value,
+                ACCOUNT_DEFAULT_SPOT_S,
+            )
+        ),
+        ACCOUNT_LOWEST_SPOT_S,
+        ACCOUNT_DEFAULT_SPOT_S,
+    )
+    notes = settings.notes + tuple(note for note in (futures_note, spot_note) if note)
+    return replace(
+        settings,
+        account_every_futures_s=futures,
+        account_every_spot_s=spot,
+        notes=notes,
+    )
 
 
 def _refresher(container: IContainer) -> FactsRefresher:
