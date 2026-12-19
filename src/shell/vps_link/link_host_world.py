@@ -50,6 +50,9 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.host_reads_docum
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.market_data_document import (
     MarketDataDocument,
 )
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.venue_symbols_document import (
+    VenueSymbolsDocument,
+)
 from Sagittarius_Elite_Warrior.src.shell.vps_link.document_look import (
     NO_DOCUMENT,
     DocumentLook,
@@ -75,8 +78,9 @@ logger = logging.getLogger("App.VpsTab")
 FACTS: Final = "facts"
 MARKET: Final = "market"
 READS: Final = "reads"
+SYMBOLS: Final = "symbols"
 #: The host files the picture follows, by the kind the bridge names them.
-FILE_KINDS: Final = (FACTS, MARKET, READS)
+FILE_KINDS: Final = (FACTS, MARKET, READS, SYMBOLS)
 
 
 class IHostWorldListener(ABC):
@@ -90,7 +94,7 @@ class IHostWorldListener(ABC):
 
     @abstractmethod
     def on_file_changed(self, kind: str) -> None:
-        """A host file (`facts`, `market`, `reads`) moved or changed its liveness: the line above the tab and
+        """A host file (`facts`, `market`, `reads`, `symbols`) moved or changed its liveness: the line above the tab and
         anything drawn from the file may need to be drawn again."""
 
 
@@ -199,7 +203,7 @@ class LinkHostWorld(ILinkObserver, IHostWorld):
         published = documents if isinstance(documents, dict) else {}
         self._take_file(FACTS, {"kind": FACTS, **_payload(snapshot.get("facts"))})
         # The snapshot is the whole truth: a file it does not carry is a file the host does not publish.
-        for kind in (MARKET, READS):
+        for kind in (MARKET, READS, SYMBOLS):
             self._take_file(kind, {"kind": kind, **_payload(published.get(kind))})
         self._rebuild()
 
@@ -254,6 +258,7 @@ class LinkHostWorld(ILinkObserver, IHostWorld):
     def _rebuild(self) -> None:
         facts = self._looks[FACTS].document
         reads = self._looks[READS].document
+        symbols = self._looks[SYMBOLS].document
         ordered = tuple(
             sorted(self._bots.values(), key=lambda bot: (bot.created_at, bot.bot_id))
         )
@@ -270,6 +275,10 @@ class LinkHostWorld(ILinkObserver, IHostWorld):
             reads_at=reads.header.written_at
             if isinstance(reads, HostReadsDocument)
             else None,
+            venue_symbols=symbols.venues
+            if isinstance(symbols, VenueSymbolsDocument)
+            else None,
+            symbols_file=self._file_of(SYMBOLS),
             last_frame_at=self._last_frame_at,
             connected=self._status.state is LinkState.CONNECTED,
         )

@@ -34,6 +34,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_held_facts import
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_store import (
     RefusedBotFile,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.venue_symbols_read import (
+    HostVenueSymbols,
+)
 
 
 class HostFileState(StrEnum):
@@ -80,6 +83,10 @@ class HostWorld:
     reads: HostExchangeReads | None = None
     reads_file: HostFile = HostFile()
     reads_at: datetime | None = None
+    #: The symbols each venue lists as tradeable, as the host last read them (`state/venue-symbols.json`, `EPIC-047J`),
+    #: and the file's currency: New bot's picker offers nothing from a file that is not `LIVE`.
+    venue_symbols: HostVenueSymbols | None = None
+    symbols_file: HostFile = HostFile()
     #: When the last frame of any kind (an answer, an event, a heartbeat's revision) came from the host,
     #: on the desktop's clock; `None` before the first snapshot. It proves the link, not the data:
     #: a disconnected tab shows it as "data as of …", and a connected one never as how fresh a fact is.

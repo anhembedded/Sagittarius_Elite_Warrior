@@ -38,6 +38,7 @@ PINNED = (
     "sew.venue-choices/1",
     "sew.venue-connection/1",
     "sew.venue-snapshot/1",
+    "sew.venue-symbols-document/1",
 )
 
 

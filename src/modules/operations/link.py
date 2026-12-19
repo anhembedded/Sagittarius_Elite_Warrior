@@ -47,6 +47,7 @@ from Sagittarius_Elite_Warrior.src.modules.operations.composition.wire_roots imp
     HOST_READS_DOCUMENT_ROOT,
     MARKET_DATA_DOCUMENT_ROOT,
     OPERATIONS_WIRE_ROOTS,
+    VENUE_SYMBOLS_DOCUMENT_ROOT,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.bot_log import (
     BOT_LOG_DIRECTORY,
@@ -61,6 +62,10 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.host_reads_docum
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.market_data_document import (
     MARKET_DATA_FILE_NAME,
     MarketDataDocument,
+)
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.venue_symbols_document import (
+    VENUE_SYMBOLS_FILE_NAME,
+    VenueSymbolsDocument,
 )
 from Sagittarius_Elite_Warrior.src.support.wire.contracts.i_bridge_bot_log import (
     IBridgeBotLog,
@@ -94,8 +99,9 @@ def bridge_facts(state_directory: Path) -> IBridgeFacts:
 def bridge_documents(
     state_directory: Path, codec: IWireCodec
 ) -> Mapping[str, IBridgeFacts]:
-    """The host's market-data file and host-reads file under `state_directory`, by the kind the protocol names
-    them (`market`, `reads`), read for the bridge (`EPIC-047H`). `codec` is the build's registry of wire roots."""
+    """The host's market-data file, host-reads file and venue-symbols file under `state_directory`, by the kind the
+    protocol names them (`market`, `reads`, `symbols`), read for the bridge (`EPIC-047H`, `EPIC-047J`). `codec` is the
+    build's registry of wire roots."""
     clock = SystemOperationsClock()
     return {
         "market": WireDocumentView[MarketDataDocument](
@@ -109,6 +115,13 @@ def bridge_documents(
             state_directory / HOST_READS_FILE_NAME,
             codec,
             HOST_READS_DOCUMENT_ROOT,
+            lambda document: document.header,
+            clock,
+        ),
+        "symbols": WireDocumentView[VenueSymbolsDocument](
+            state_directory / VENUE_SYMBOLS_FILE_NAME,
+            codec,
+            VENUE_SYMBOLS_DOCUMENT_ROOT,
             lambda document: document.header,
             clock,
         ),

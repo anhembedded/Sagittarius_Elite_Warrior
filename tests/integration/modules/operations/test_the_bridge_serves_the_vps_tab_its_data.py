@@ -15,6 +15,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.venue_symbols_read import (
+    HostVenueSymbols,
+    VenueSymbolsRead,
+)
 from Sagittarius_Elite_Warrior.src.modules.market_data.adapters.persistence.readonly_candle_shards import (
     shard_path,
 )
@@ -25,12 +29,17 @@ from Sagittarius_Elite_Warrior.src.modules.operations.composition.wire_roots imp
     HOST_READS_DOCUMENT_ROOT,
     MARKET_DATA_DOCUMENT_ROOT,
     OPERATIONS_WIRE_ROOTS,
+    VENUE_SYMBOLS_DOCUMENT_ROOT,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.host_reads_document import (
     HOST_READS_FILE_NAME,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.market_data_document import (
     MARKET_DATA_FILE_NAME,
+)
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.venue_symbols_document import (
+    VENUE_SYMBOLS_FILE_NAME,
+    VenueSymbolsDocument,
 )
 from Sagittarius_Elite_Warrior.src.shell.wire_roots import link_roots
 from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
@@ -70,6 +79,14 @@ def _the_host_wrote(state: Path, revision: int) -> None:
     WireDocumentSink(
         state / HOST_READS_FILE_NAME, roots, HOST_READS_DOCUMENT_ROOT
     ).publish(replace(reads, header=replace(reads.header, written_at=now)))
+    WireDocumentSink(
+        state / VENUE_SYMBOLS_FILE_NAME, roots, VENUE_SYMBOLS_DOCUMENT_ROOT
+    ).publish(
+        VenueSymbolsDocument(
+            replace(reads.header, written_at=now),
+            HostVenueSymbols((VenueSymbolsRead(VENUE, now, ("BTCUSDT", "ETHUSDT")),)),
+        )
+    )
 
 
 def _the_host_stored_candles(data_root: Path) -> sqlite3.Connection:
@@ -97,7 +114,7 @@ def _the_host_stored_candles(data_root: Path) -> sqlite3.Connection:
     return writer
 
 
-def test_the_bridge_serves_the_market_file_the_reads_file_and_the_closed_candles_and_holds_no_socket(
+def test_the_bridge_serves_the_market_file_the_reads_file_the_venue_symbols_and_the_closed_candles_and_holds_no_socket(
     tmp_path: Path,
 ) -> None:
     data_root, _ = _a_data_root(tmp_path)
@@ -112,7 +129,7 @@ def test_the_bridge_serves_the_market_file_the_reads_file_and_the_closed_candles
             snapshot = bridge.call(1, "snapshot")["data"]
             assert isinstance(snapshot, dict)
             documents = snapshot["documents"]
-            assert sorted(documents) == ["market", "reads"]
+            assert sorted(documents) == ["market", "reads", "symbols"]
             assert (documents["market"]["state"], documents["market"]["revision"]) == (
                 "live",
                 70,
@@ -120,6 +137,8 @@ def test_the_bridge_serves_the_market_file_the_reads_file_and_the_closed_candles
             market = roots.decode(documents["market"]["document"])
             assert market.symbols[0].symbol == "BTCUSDT"  # type: ignore[attr-defined]
             assert roots.decode(documents["reads"]["document"]).reads.planner  # type: ignore[attr-defined]
+            listed = roots.decode(documents["symbols"]["document"])
+            assert listed.venues.venues[0].symbols == ("BTCUSDT", "ETHUSDT")  # type: ignore[attr-defined]
 
             answer = bridge.call(
                 2,
