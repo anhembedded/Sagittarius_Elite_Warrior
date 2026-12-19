@@ -31,6 +31,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.run_backtest
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_kind_catalog import (
     IBotKindCatalog,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_symbol_catalog import (
+    IVenueSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_vps_tab import IVpsTab
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.venue_profile import (
     plan_market_of,
@@ -48,9 +51,6 @@ from Sagittarius_Elite_Warrior.src.modules.bots.ui.strategies.i_strategy_command
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.strategies.strategies_wiring import (
     strategies_for,
-)
-from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.i_symbol_catalog import (
-    ISymbolCatalog,
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.i_real_money_consent import (
     IRealMoneyConsent,
@@ -100,8 +100,8 @@ class BotsDependencies:
     #: What the Backtest workbench is built from, for a bot's venue: its sync and its
     #: result chart read that venue's market (`BUG-172`).
     workbench_ports: Callable[[TradingVenue], WorkbenchPorts]
-    #: The Spot symbols New bot's picker lists (`BUG-155`).
-    symbols: ISymbolCatalog
+    #: The symbols of a venue New bot's picker lists (`BUG-155`, per venue since `EPIC-047J`).
+    symbols: IVenueSymbolCatalog
     #: How every failure of the screen reaches the user (`BOT-169`).
     notifier: INotifier
     #: The one question that names real money, asked before a mainnet venue's
@@ -182,7 +182,7 @@ def backend_for(container: IContainer) -> BotsBackend:
             lambda query: commands.dispatch(GetStoredCandlesQuery, query),
             plan_market_of(venue),
         ),
-        symbols=container.resolve(ISymbolCatalog),
+        symbols=container.resolve(IVenueSymbolCatalog),
         notifier=notifier,
         consent=container.resolve(IRealMoneyConsent),
         instance=container.resolve(IInstanceAccess),

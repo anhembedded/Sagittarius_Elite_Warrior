@@ -13,6 +13,9 @@ from Sagittarius_Elite_Warrior.src.core.contracts.i_notifier import FailureKind
 from Sagittarius_Elite_Warrior.src.core.contracts.testing.recording_notifier import (
     RecordingNotifier,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.adapters.bots_venue_symbol_catalog import (
+    BotsVenueSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.adapters.persistence.json_bot_store import (
     JsonBotStore,
 )
@@ -99,7 +102,7 @@ def _symbols(*names: str) -> NewBotSymbols:
     """The picker's list, read by the same coordinator the other screens use,
     on a pool that runs a task where it is submitted."""
     return NewBotSymbols(
-        FakeSymbolCatalog(names),
+        BotsVenueSymbolCatalog(FakeSymbolCatalog(names)),
         _InlinePool(),
         SymbolPreferences(),
         RecordingNotifier(),
@@ -203,7 +206,9 @@ def test_a_symbol_list_that_cannot_be_read_is_said_not_left_empty(qtbot) -> None
             raise ConnectionError("exchange unreachable")
 
     notifier = RecordingNotifier()
-    symbols = NewBotSymbols(_Down(), _InlinePool(), SymbolPreferences(), notifier)
+    symbols = NewBotSymbols(
+        BotsVenueSymbolCatalog(_Down()), _InlinePool(), SymbolPreferences(), notifier
+    )
     dialog = NewBotDialog(["grid"], [CHOICE], symbols)
     qtbot.addWidget(dialog)
     dialog.show()
@@ -231,7 +236,10 @@ def test_the_symbol_list_read_again_from_the_bar_clears_the_failure(qtbot) -> No
 
     catalog = _Flaky(["BTCUSDT"])
     notifier = RecordingNotifier()
-    symbols = NewBotSymbols(catalog, _InlinePool(), SymbolPreferences(), notifier)
+    symbols = NewBotSymbols(
+        BotsVenueSymbolCatalog(catalog), _InlinePool(), SymbolPreferences(), notifier
+    )
+    symbols.use_venue(VENUE)
     symbols.load_catalog()
     retry = notifier.last.retry
     assert retry is not None

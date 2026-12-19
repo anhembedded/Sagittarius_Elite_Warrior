@@ -1,34 +1,37 @@
-"""`BUG-155` — the symbols New bot's picker lists for the chosen venue's market, read off the
+"""`BUG-155` — the symbols New bot's picker lists for the chosen venue, read off the
 UI thread.
 
 The shared `SymbolPickerOverlay` asks its host for four things; the symbol
 list is the one that can need the exchange. It is read through the published
-`ISymbolCatalog` on the thread pool and handed to the picker through a queued
+`IVenueSymbolCatalog` on the thread pool and handed to the picker through a queued
 Qt signal, so opening New bot never waits on the network. Favourites and
 recents are the shared `SymbolPreferences` store.
 
-The list is the market of the venue the dialog is on (`use_venue`, `EPIC-039J`): a Futures
-venue lists Futures symbols, each market read once and kept.
+The list is the venue's the dialog is on (`use_venue`), each venue read once and kept
+(`EPIC-047J`: it was the venue's market until a testnet and a mainnet of one market were told apart).
+The Bots tab's catalog is the desktop's own exchange read; the VPS tab's is what the host published,
+and says when the host read it (`listed_note`), so the dialog can show the list's age.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
 
 from PySide6.QtCore import QObject, Signal
 from Sagittarius_Elite_Warrior.src.core.contracts.i_notifier import INotifier
-from Sagittarius_Elite_Warrior.src.core.vo.market_type import MarketType
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.grid_ladder_texts import (
+    age_text,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_symbol_catalog import (
+    IVenueSymbolCatalog,
+    VenueSymbolList,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.venue_profile import (
-    BOT_MARKET,
-    SPOT_TITLE,
-    market_of,
     title_word_of,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bots_screen import (
     BOTS_ROUTE,
-)
-from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.i_symbol_catalog import (
-    ISymbolCatalog,
 )
 from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
     TradingVenue,
@@ -48,7 +51,7 @@ _CATALOG_HEADLINE = (
 
 
 class NewBotSymbols(QObject):
-    """@brief The catalog of the chosen venue's market, favourites and recents the New bot
+    """@brief The catalog of the chosen venue, favourites and recents the New bot
     picker reads."""
 
     #: Emitted on the main thread when the catalog has been read.
@@ -59,16 +62,21 @@ class NewBotSymbols(QObject):
 
     def __init__(
         self,
-        catalog: ISymbolCatalog,
+        catalog: IVenueSymbolCatalog,
         threads: IThreadManager,
         preferences: SymbolPreferences,
         notifier: INotifier,
         parent: QObject | None = None,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         super().__init__(parent)
         self._preferences = preferences
-        self._reader: SymbolListReader[MarketType] = SymbolListReader(
-            catalog.list_symbols,
+        self._catalog = catalog
+        self._now = now
+        #: Written by the thread pool as each list is read, read by the main thread after `catalog_ready`.
+        self._read_at: dict[TradingVenue, datetime | None] = {}
+        self._reader: SymbolListReader[TradingVenue] = SymbolListReader(
+            self._list,
             threads,
             notifier,
             cause=_CATALOG_CAUSE,
@@ -77,16 +85,28 @@ class NewBotSymbols(QObject):
         )
         self._reader.ready.connect(self.catalog_ready)
         self._reader.failed.connect(self.catalog_failed)
-        self._market = BOT_MARKET
-        self._title = SPOT_TITLE
+        self._venue: TradingVenue | None = None
+        self._title = ""
 
     def use_venue(self, venue: TradingVenue) -> None:
-        """The venue the dialog is on now: the picker lists its market's symbols."""
-        self._market = market_of(venue)
+        """The venue the dialog is on now: the picker lists its symbols."""
+        self._venue = venue
         self._title = title_word_of(venue)
 
     def catalog_symbols(self) -> Sequence[str]:
-        return self._reader.symbols(self._market)
+        return () if self._venue is None else self._reader.symbols(self._venue)
+
+    def listed_note(self) -> str:
+        """When the host read the venue's list, as a sentence; empty for a list this computer read itself
+        and while the list is not read yet."""
+        venue = self._venue
+        if venue is None:
+            return ""
+        read_at = self._read_at.get(venue)
+        if read_at is None or not self._reader.symbols(venue):
+            return ""
+        seconds = max(0, int((self._now() - read_at).total_seconds()))
+        return f"Symbols as the host read them {age_text(seconds)}."
 
     def starred(self) -> Sequence[str]:
         return self._preferences.favourites
@@ -97,7 +117,14 @@ class NewBotSymbols(QObject):
     def load_catalog(self) -> None:
         """Reads the catalog the first time the picker opens; later opens
         reuse it. A failed read is asked again on the next open."""
-        self._reader.load(self._market, _CATALOG_HEADLINE.format(title=self._title))
+        if self._venue is not None:
+            self._reader.load(self._venue, _CATALOG_HEADLINE.format(title=self._title))
+
+    def _list(self, venue: TradingVenue) -> Sequence[str]:
+        """The pool thread's read: the catalog's list, and when it was read, kept for `listed_note`."""
+        listed: VenueSymbolList = self._catalog.list_symbols(venue)
+        self._read_at[venue] = listed.read_at
+        return listed.symbols
 
     def toggle_star(self, symbol: str) -> None:
         self._preferences.toggle_favourite(symbol)
@@ -107,7 +134,7 @@ class NewBotSymbols(QObject):
 
 
 def new_bot_symbols(
-    catalog: ISymbolCatalog,
+    catalog: IVenueSymbolCatalog,
     threads: IThreadManager,
     container: IContainer,
     notifier: INotifier,

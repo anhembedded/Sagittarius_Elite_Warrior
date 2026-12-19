@@ -3,6 +3,9 @@ bot's panel judges its parameters against and a bot's fills (`EPIC-029F`)."""
 
 from __future__ import annotations
 
+from Sagittarius_Elite_Warrior.src.modules.bots.adapters.bots_venue_symbol_catalog import (
+    BotsVenueSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.assess_bot import (
     AssessBotQuery,
     AssessBotQueryHandler,
@@ -75,6 +78,12 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_status_report impo
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_stop_coverage import (
     GetBotStopCoverageQuery,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_symbol_catalog import (
+    IVenueSymbolCatalog,
+)
+from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.i_symbol_catalog import (
+    ISymbolCatalog,
+)
 from sagittarius_engine.interfaces.i_container import IContainer
 
 
@@ -96,3 +105,8 @@ def bind_queries(container: IContainer) -> None:
     container.bind(GetStoredCandlesQuery, GetStoredCandlesQueryHandler)
     container.bind(RunGridBacktestQuery, RunGridBacktestQueryHandler)
     container.bind(RunBacktestQuery, RunBacktestQueryHandler)
+    # `EPIC-047J`: New bot's symbols by venue, the desktop's own catalog for the Bots tab.
+    container.singleton(
+        IVenueSymbolCatalog,
+        lambda c: BotsVenueSymbolCatalog(c.resolve(ISymbolCatalog)),
+    )

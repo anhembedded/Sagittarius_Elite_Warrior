@@ -106,6 +106,12 @@ class NewBotDialog(QDialog):
         self.problem.setWordWrap(True)
         self.problem.setVisible(False)
         symbols.catalog_failed.connect(self._show_catalog_problem)
+        symbols.catalog_ready.connect(self._catalog_loaded)
+        #: `EPIC-047J`: how old the host's list is; empty in the Bots tab, whose list is read here.
+        self.symbols_note = plain_label()
+        self.symbols_note.setObjectName("lblNewBotSymbolsNote")
+        self.symbols_note.setWordWrap(True)
+        self.symbols_note.setVisible(False)
         self.venue_hint = plain_label(VENUE_HINT)
         self.venue_hint.setObjectName("lblNewBotVenueHint")
         self.venue_hint.setWordWrap(True)
@@ -126,6 +132,7 @@ class NewBotDialog(QDialog):
         form.addRow("Name", self.name)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
+        layout.addWidget(self.symbols_note)
         layout.addWidget(self.problem)
         layout.addWidget(self.venue_hint)
         layout.addWidget(self.parameters_hint)
@@ -153,6 +160,18 @@ class NewBotDialog(QDialog):
         if self._picker is not None:
             self._symbols.load_catalog()
             self._picker.refresh()
+        self._catalog_loaded()
+
+    def _catalog_loaded(self) -> None:
+        """The venue's list is here, or the venue changed: a symbol the venue does not list is dropped (a testnet and
+        a mainnet of one market list different symbols, `EPIC-047J`) and the list's age is shown."""
+        listed = self._symbols.catalog_symbols()
+        if self._chosen and listed and self._chosen not in listed:
+            self._chosen = ""
+            self.symbol.setText(CHOOSE_SYMBOL_TEXT)
+        note = self._symbols.listed_note()
+        self.symbols_note.setText(note)
+        self.symbols_note.setVisible(bool(note))
         self._sync_create()
 
     def command(self) -> CreateBotCommand:

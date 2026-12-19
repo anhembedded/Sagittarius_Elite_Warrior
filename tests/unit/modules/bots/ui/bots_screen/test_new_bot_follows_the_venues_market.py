@@ -14,6 +14,9 @@ from Sagittarius_Elite_Warrior.src.core.contracts.testing.recording_notifier imp
     RecordingNotifier,
 )
 from Sagittarius_Elite_Warrior.src.core.vo.market_type import MarketType
+from Sagittarius_Elite_Warrior.src.modules.bots.adapters.bots_venue_symbol_catalog import (
+    BotsVenueSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts import venue_profile
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.new_bot_dialog import (
     CHOOSE_SYMBOL_TEXT,
@@ -70,7 +73,10 @@ def _catalog() -> FakeSymbolCatalog:
 
 def _dialog(qtbot, catalog: FakeSymbolCatalog) -> NewBotDialog:
     symbols = NewBotSymbols(
-        catalog, _InlinePool(), SymbolPreferences(), RecordingNotifier()
+        BotsVenueSymbolCatalog(catalog),
+        _InlinePool(),
+        SymbolPreferences(),
+        RecordingNotifier(),
     )
     dialog = NewBotDialog(["grid"], [_SPOT, _FUTURES], symbols)
     qtbot.addWidget(dialog)

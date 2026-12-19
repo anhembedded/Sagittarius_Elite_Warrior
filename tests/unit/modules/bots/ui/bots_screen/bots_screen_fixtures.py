@@ -77,14 +77,8 @@ from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bots_screen impor
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bots_view import (
     BotsView,
 )
-from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.i_symbol_catalog import (
-    ISymbolCatalog,
-)
 from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.testing.fake_market_data_sources import (
     FakeMarketDataSources,
-)
-from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.testing.fake_symbol_catalog import (
-    FakeSymbolCatalog,
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.i_real_money_consent import (
     IRealMoneyConsent,
@@ -146,6 +140,9 @@ from Sagittarius_Elite_Warrior.src.support.ui_kit.services.display_timezone_pref
     DisplayTimezonePreference,
 )
 from Sagittarius_Elite_Warrior.tests.command_actions import bound_actions
+from Sagittarius_Elite_Warrior.tests.unit.modules.bots.ui.bots_screen.bots_screen_symbols import (
+    bind_symbol_catalogs,
+)
 from Sagittarius_Elite_Warrior.tests.unit.modules.bots.ui.strategies.strategy_fakes import (
     FakeVenueStrategyControls,
     VenueArming,
@@ -346,7 +343,7 @@ def open_screen(
     container.singleton(IVpsDelivery, vps)
     container.singleton(IVenueContexts, venue_contexts())
     container.singleton(OwnerBudgetCaps, DEFAULT_OWNER_BUDGET_CAPS)
-    container.singleton(ISymbolCatalog, FakeSymbolCatalog([SYMBOL, "ETHUSDT"]))
+    bind_symbol_catalogs(container, [SYMBOL, "ETHUSDT"])
     market_sources = register_market_data(container, VENUE.market_data_venue)
     container.singleton(IEventPublisher, EngineEventPublisher(bus))
     container.singleton(ICloseObjections, CloseObjections())
