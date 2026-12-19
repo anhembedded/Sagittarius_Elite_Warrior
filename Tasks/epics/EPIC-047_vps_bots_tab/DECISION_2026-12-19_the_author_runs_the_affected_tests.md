@@ -31,7 +31,7 @@
 ## 4. Open questions
 | # | Question | Blocks | Asked on |
 | :-- | :--- | :--- | :--- |
-| O1 | Does the owner want an epic's children to share one branch and one pull request so the full gate runs once per epic (option C literally)? It trades review size and the one-reviewer-per-PR rule for fewer gate runs. | nothing | 2026-12-19 |
+| O1 | **Answered 2026-12-19, owner:** *"chỉ chạy gate đầy đủ khi hết epic"* (run the full gate only when the epic ends). Meaning taken: an epic's children share one branch and one pull request, so the full gate and one reviewer run once per epic (option C). Not yet in the rules: `ci-rule.md` §1 and `ONBOARDING.md` §7 (one reviewer per pull request, spawn at push) still describe one pull request per child, and the rule edit is a follow-up the owner reads before it merges. | the rule edit | 2026-12-19 |
 
 ## 5. Implementation evidence
 | Decision | Delivery | State | Evidence |
