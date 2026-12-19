@@ -12,7 +12,8 @@ You are the skill architect and quality auditor for Sagittarius Elite Warrior. A
 ```mermaid
 flowchart TD
     Start(["Start /create-skill"]) --> Trigger["1. Trigger & Scope Check<br/>Ensure multi-step workflow with distinct lifecycle"]
-    Trigger --> Setup["2. Directory & Template Copy<br/>Create .claude/skills/name/ & copy skill.md"]
+    Trigger -- "No: a static constraint or one-off work" --> Elsewhere(["A rule in .claude/rules/ or a task in Tasks/"])
+    Trigger -- Yes --> Setup["2. Directory & Template Copy<br/>Create .claude/skills/name/ & copy skill.md"]
     Setup --> Author["3. Author Content<br/>Embed CONSTITUTION anchor, Mermaid workflow & C1-C7 criteria"]
     Author --> Validate["4. Mechanical Validation<br/>Run validate_skill.py & check_skill_prompt_references.py"]
     Validate --> Manifest["5. Manifest Sync<br/>Render table with render_claude_manifest.py & update README.md"]
@@ -22,6 +23,7 @@ flowchart TD
 ## 2. Skill Creation & Scope Boundaries
 - **When to Create a Skill:** Only create a skill when the capability represents an executable multi-step workflow with distinct lifecycle phases. Static constraints belong in `.claude/rules/*.md`. One-off tasks belong in `Tasks/`.
 - **Negative Triggers:** Do not create a skill for simple code reviews (`.claude/skills/pr-review/SKILL.md`), defect repairs (`.claude/skills/fix-bug/SKILL.md`), general tasks (`.claude/skills/execute-task/SKILL.md`), or process audits (`.claude/skills/process-drift/SKILL.md`).
+- **Reuse First:** Read the skills table of `.claude/README.md` (rendered by `scripts/render_claude_manifest.py`) and extend an existing skill before writing a new one; never keep a hand-written list of skills in a skill.
 - **Template Instantiation:** Scaffold new skills from `.claude/templates/skill.md`.
 
 ## 3. Scaffolding & Authoring Workflow
@@ -41,12 +43,13 @@ When authoring or auditing a skill, verify:
 | **C4: Empirical Verification (P2/P4)** | Prescribes concrete proof commands and log inspections; rejects static assertions. |
 | **C5: Monotonic Quality (P8)** | Strictly prohibits weakening test suites, skipping tests, or growing allowlists. |
 | **C6: Authority Boundaries** | Complies with `.claude/ONBOARDING.md` §7 (read-only vs modifying authority). |
-| **C7: Mechanical Wiring** | Name matches directory, lines within 15-150 range, cited paths exist. |
+| **C7: Mechanical Wiring** | Name matches directory, lines within 15-150 range, cited paths exist, the Mermaid workflow renders. |
 
 ## 5. Mechanical Verification Protocol
 Execute the automated validation suite:
 ```bash
 python scripts/validate_skill.py <name>                   # mechanical syntax & invariant audit
+# the Mermaid workflow: .claude/skills/execute-task/references/mermaid-validation.md
 python scripts/check_skill_prompt_references.py          # verify all cited paths resolve
 python scripts/render_claude_manifest.py                 # update .claude/README.md table
 $env:PYTHONPATH=".."; python -m pytest tests/unit/architecture/test_claude_tree_is_wired.py -q

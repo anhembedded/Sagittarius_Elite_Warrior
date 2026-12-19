@@ -52,4 +52,4 @@ Lead with the outcome in the user's terms and whether the task is complete or pa
 
 Small standalone tasks usually need a short paragraph or a few bullets; epic work follows the Kanban requirement above. Major redesigns and phase-end reports explain architecture, impact and decisions using `report-rule.md`'s guidance. Do not invent a user decision or ask permission merely to end the report. `[eye]`
 
-Durable details stay in the existing task's Testing, Implementation notes or Resume section, in the repository's language. Chat explains their consequence and links the record; it does not create a second handover document. `[eye]`
+Durable details stay in the existing task's Verification, Implementation notes or Resume section, in the repository's language. Chat explains their consequence and links the record; it does not create a second handover document. `[eye]`

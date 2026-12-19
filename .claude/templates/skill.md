@@ -36,7 +36,7 @@ flowchart TD
 
 ## 3. Empirical Verification Protocol
 - Execute proof commands; never infer runtime correctness from static claims (P2, P4).
-- Verify positive evidence in generated log files: `{exact/log/path}`.
+- Name how each step's result is checked and the evidence that proves it: {a command, a log file path, a guard}.
 - Monotonic quality (P8): Quality baselines and test coverage only tighten; never delete, skip, or weaken tests.
 
 ## 4. Reporting & Handoff
