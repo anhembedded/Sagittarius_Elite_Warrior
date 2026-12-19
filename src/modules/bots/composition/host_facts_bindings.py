@@ -30,6 +30,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.
     SHARED_ACCOUNT_MAX_AGE_S,
     SharedAccountPorts,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.shared_planner_reads import (
+    SharedPlannerReads,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.venue.exchange_facts_reader import (
     ExchangeFactsReader,
 )
@@ -151,4 +154,8 @@ def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
         container.resolve(ILatestExchangeReads),
         container.resolve(IMarketDataSources),
         container.resolve(ILatestVenueSymbols),
+        SharedPlannerReads(
+            container.resolve(ICommandDispatcher),
+            container.resolve(IMonotonicClock),
+        ),
     )

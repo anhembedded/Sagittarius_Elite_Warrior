@@ -36,6 +36,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.
     CANDLES_BACK,
     ExchangeBotReadRefresh,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.shared_planner_reads import (
+    SharedPlannerReads,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_fills import (
     BotFill,
     BotFills,
@@ -60,6 +63,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.planner_market import 
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.testing.fake_bot_store import (
     FakeBotStore,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.testing.fake_monotonic_clock import (
+    FakeMonotonicClock,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.bot import (
     Bot,
@@ -172,6 +178,7 @@ class _World:
                 FakeMarketDataSources.ports(VENUE.market_data_venue, sync=self.sync)
             ),
             self.venue_symbols,
+            SharedPlannerReads(self.dispatcher, FakeMonotonicClock()),
         )
 
     def add(self, bot_id: str, state: BotLifecycleState) -> None:
