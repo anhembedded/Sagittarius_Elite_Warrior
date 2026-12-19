@@ -211,6 +211,7 @@ class FactsRefresher(IFactsRefreshRequests):
         for bot_id in asked:
             self._asked.setdefault(bot_id, list(ASKED_ROUND))
             self._ask_for_the_rules(self._targets[bot_id].venue, now)
+            self._account_due.done(self._targets[bot_id].venue, now)
 
     def _ask_for_the_rules(self, venue: TradingVenue, now: float) -> None:
         """The symbol rules the VPS tab's Connect step needs are read by the venue's static read. `_sync` schedules
