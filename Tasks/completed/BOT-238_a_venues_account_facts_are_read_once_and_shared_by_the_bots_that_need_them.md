@@ -1,16 +1,16 @@
 # BOT-238 — A venue's account facts are read once and shared by the bots that need them (investigation and design)
 
-**Status:** 🔵 Backlog
+**Status:** ✅ Done (2026-12-19)
 **Task type:** Research
 **Reasoning demand:** High — the read units of the host's refresh, the bots' own shared reads and the desktop's screens overlap, and each choice moves weight between the refresh and the bots' orders.
 **Readiness:** Ready — the seven Definition-of-Ready gates are filled below; the choice among options is the task's output and goes to the owner as a Proposed decision record.
 **Priority:** P2
-**Board:** Find every read the VPS host and the desktop make per bot that is really a venue's or a symbol's, and propose the shared mechanism, reusing the bots' own bounded-age reading (PRO-020 is folded in).
+**Board:** Settled which reads are really a venue's or a symbol's (measured on the Futures fake: facts +20 and planner +25 a bot, fills 0), and proposed that a venue's account be read once, bots at rest included, on a cadence inside the ceiling; the owner decides ([decision](epics/EPIC-047_vps_bots_tab/DECISION_2026-12-19_a_venues_account_is_read_once_and_shared.md)).
 **Source:** the owner, 2026-12-19, after the VPS tab's account line for a draft bot stayed at 140.33 USDT through a balance change and an app restart: *"đây là thông số của tài khoản mà liên quan gì tới bot. phải có 1 class lo vụ tài khoản chứ nhỉ? sao nó lại dính với bot, chổ này tui cân nhắc là red flag thiết kế"* and *"bạn phải đánh giá xem lỗi tương tự k"*, then *"viết lại 1 task đi, task đó sẽ điều tra lại các lỗi này, những gì bạn thấy, và có thể là sâu hơn, bảo task đó đưa ra giải pháp"* (the account figures have nothing to do with a bot, there should be a class for the account, find whether the same fault is elsewhere, write a task that investigates what you saw and deeper, and gives a solution).
 **Risk:** 🟡 — documents only, but its recommendation touches how much of a venue's minute weight the host spends beside the bots' own orders (`BUG-216`, `BUG-247`).
 **Complexity:** M — five read kinds, three readers of one account, one weight policy; the work is reading, counting and scoring.
 **Epic (optional):** [EPIC-047](../epics/EPIC-047_vps_bots_tab/README.md)
-**Depends on:** `PRO-020` merged (pull request #775); reads [DECISION 2026-10-27](../epics/EPIC-047_vps_bots_tab/DECISION_2026-10-27_the_vps_tab_runs_no_exchange_connection.md) D4 (weight ceiling) and `BOT-184` (the bots' shared reads) as inputs.
+**Depends on:** `PRO-020` merged (pull request #775); reads [DECISION 2026-10-27](../epics/EPIC-047_vps_bots_tab/DECISION_2026-10-27_a_vps_bot_reaches_binance_only_through_the_vps.md) D4 (weight ceiling) and `BOT-184` (the bots' shared reads) as inputs.
 
 ---
 
@@ -42,7 +42,7 @@ The VPS tab's Connect line for a draft bot, "Spot Mainnet: Connected · 140.33 U
 | `src/modules/trading/contracts/i_venue_accounts.py`, `i_venue_account_reader.py`, `request_priority.py` | the venue-account readers and the priority classes | Reference | `d5599c7` |
 | `src/modules/bots/adapters/remote_host/remote_connection.py` | `connection_of`, `_Account` | Authoritative | `d5599c7` |
 | `src/modules/bots/ui/bots_screen/connect_step.py`, `connect_view.py` | `FRESH_SECONDS`, `connection_read` | Reference | `d5599c7` |
-| `Tasks/epics/EPIC-047_vps_bots_tab/DECISION_2026-10-27_the_vps_tab_runs_no_exchange_connection.md` | D4 | Authoritative | owner's decision |
+| `Tasks/epics/EPIC-047_vps_bots_tab/DECISION_2026-10-27_a_vps_bot_reaches_binance_only_through_the_vps.md` | D4 | Authoritative | owner's decision |
 | `Tasks/proposal/PRO-020.md` | whole | Reference (folded into this task's options) | PR #775 |
 | the host's log for 19:13:28–19:14:27 on 2026-12-19, if the owner supplies it | `[vps-feed]`, static and reads lines | Reference | owner's host |
 
@@ -63,11 +63,11 @@ The VPS tab's Connect line for a draft bot, "Spot Mainnet: Connected · 140.33 U
 | CR-7 | An exit guard's read is as fresh as today | the option leaves `EXIT_GUARD` reads outside the shared reading | PRB-7 |
 
 ## 3. Acceptance criteria
-- [ ] 1. Each of PRB-2 to PRB-5 is marked confirmed, refuted or not decidable, with the symbol read and, where a count is claimed, the test double's count for 1, 2 and 5 bots; PRB-3 and PRB-4 are settled by reading the handlers and not by the argument list.
-- [ ] 2. At least three options are scored against CR-1 to CR-7: (A) the venue's reading shared through the bots' `BoundedAgeReading`, (B) one account service per venue refreshing on a fixed cadence (the owner's idea), (C) the on-demand command of `PRO-020` alone; each cell cites its evidence.
-- [ ] 3. A decision record, status Proposed, holds the recommendation, its Constitution check and the questions for the owner; the weight ceiling is named as the owner's.
-- [ ] 4. `PRO-020` says it is folded into this task's options, and the execution children are listed with an id, an outcome and a size.
-- [ ] 5. Documentation-only: no file under `src/`, `tests/` or `scripts/` changes.
+- [x] 1. Each of PRB-2 to PRB-5 is marked confirmed, refuted or not decidable, with the symbol read and, where a count is claimed, the test double's count for 1, 2 and 5 bots; PRB-3 and PRB-4 are settled by reading the handlers and not by the argument list.
+- [x] 2. At least three options are scored against CR-1 to CR-7: (A) the venue's reading shared through the bots' `BoundedAgeReading`, (B) one account service per venue refreshing on a fixed cadence (the owner's idea), (C) the on-demand command of `PRO-020` alone; each cell cites its evidence.
+- [x] 3. A decision record, status Proposed, holds the recommendation, its Constitution check and the questions for the owner; the weight ceiling is named as the owner's.
+- [x] 4. `PRO-020` says it is folded into this task's options, and the execution children are listed with an id, an outcome and a size.
+- [x] 5. Documentation-only: no file under `src/`, `tests/` or `scripts/` changes.
 
 ## 3a. Reuse
 None: no UI or application need, the task writes documents. It checks `capabilities.md` for the shared-read mechanism and finds none catalogued, which is itself a finding to carry into the record.
@@ -104,11 +104,11 @@ None: no UI or application need, the task writes documents. It checks `capabilit
 ## 6. Verification
 | AC | Check | Tier | Expected result | Evidence | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | read the findings table against the symbols it cites | manual | each PRB has a verdict and a cited symbol or count | Not done | Not done |
-| 2 | read the options table | manual | three options, seven criteria, no empty cell | Not done | Not done |
-| 3 | `python3 scripts/check_skill_prompt_references.py` | doc guard | `OK` | Not done | Not done |
-| 4 | read `PRO-020.md` and the list of children | manual | the note and the list are there | Not done | Not done |
-| 5 | `git diff --name-only origin/master-warrior...HEAD` | manual | only `*.md` paths | Not done | Not done |
+| 1 | read the findings table against the symbols it cites | manual | each PRB has a verdict and a cited symbol or count | decision record §1.2 (counts for 1, 2, 5 bots), §1.3, §2 | Passed on the Futures fake; Spot not measured, said so in §1.5 and §6 |
+| 2 | read the options table | manual | three options, seven criteria, no empty cell | decision record §3 (A, B, C and the composition D, CR-1 to CR-7) | Passed |
+| 3 | `python3 scripts/check_skill_prompt_references.py` | doc guard | `OK` | `OK: 7 checks over 49 prompt document(s)`; `tests/unit/test_task_board_is_consistent.py` and the module-doc citation guard: 113 passed | Passed |
+| 4 | read `PRO-020.md` and the list of children | manual | the note and the list are there | `PRO-020.md` "Folded into" line; decision record §7 lists E1 to E6 with sizes | Passed |
+| 5 | `git diff --name-only origin/master-warrior...HEAD` | manual | only `*.md` paths | the diff of this branch is the decision record, this file and `PRO-020.md`; the scratch test was deleted before the commit | Passed |
 
 - **Review:** none, documentation-only, unless the owner asks (`ONBOARDING.md` §7).
 
@@ -116,4 +116,8 @@ None: no UI or application need, the task writes documents. It checks `capabilit
 none, because the module design under `Docs/MODULES/` changes in the execution children, not in this investigation; the decision record is the task's output.
 
 ## Implementation notes (written when done)
-Not done.
+- **Method.** The three read handlers and the readers beneath them were read whole at `ba17ff6`; the counts come from a scratch integration test (deleted, not committed) that booted the composed host over the Futures fake exchange, stored 1, 2 and 5 bots on one venue and one symbol and called `IBotReadRefresh.refresh` per scope, counting the fake's requests by path. The plan said a unit double; the existing integration world already charges Binance's weights, so it was used and the counts are in weight, not only in calls.
+- **Result in one line.** Facts cost +20 a bot (12 the account's, 8 the symbol's), planner +25 a bot (20 of it the fee), fills 0 (already shared by `CachedHistoryReader`); PRB-4 is refuted.
+- **Found beyond the task's list.** (1) The owner's "service every few seconds" already exists for the trading screen (`trading.position_refresh_interval_seconds` 5.0, per venue) and the host's facts do not use it; (2) the 2026-10-27 record's D4 refreshes only bots with exposure, so a draft's account being on demand was a written decision; (3) a 5 s cadence is over the 3 % ceiling on both markets; (4) `capabilities.md` lists no shared-read mechanism.
+- **Not done, said so.** Spot weights are not measured (the fake charges Futures only); the 59 s of PRO-020 is unknown (no host log); whether the trading module's refresh services run on the headless host was not checked.
+- **Deviations from the plan.** Step 3 used the integration world, not `tests/unit/modules/operations/vps_feed/` (that double has no per-path weights). Link fixed: the task named a 2026-10-27 record file that does not exist; the record is `DECISION_2026-10-27_a_vps_bot_reaches_binance_only_through_the_vps.md`.
