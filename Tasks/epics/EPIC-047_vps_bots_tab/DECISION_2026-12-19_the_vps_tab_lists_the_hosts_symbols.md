@@ -76,11 +76,11 @@ Scored in the task's [§4.1](completed/EPIC-047I_a_bot_is_designed_in_the_vps_ta
 
 ## 5. Implementation evidence
 
-Nothing is implemented. This record decides; the delivery is [EPIC-047J](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md), `Ready` on 2026-12-19, not started.
+Implemented on a local branch on 2026-12-19, not pushed and not merged (it waits for the PR of this record to merge); the full gate on GitHub and the owner's real-host step are pending. Delivery: [EPIC-047J](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md).
 
 | Decision | Delivery task | State | Evidence |
 | :--- | :--- | :--- | :--- |
-| D1 | 047J | Not started | Not yet verified; 047J's acceptance 1 to 3 and the owner's real-host step (acceptance 7) |
-| D2 | 047J | Not started | The refusals exist at `b87f2b3` (`remote_requests.py` → `NOT_CARRIED_START_EDITS`, `NOT_CARRIED_RENAME`); not yet verified for a tab-created bot (047J acceptance 5) |
-| D3 | 047J | Not started | Not yet verified (047J acceptance 4) |
-| D4 | 047J | Not started | Not yet verified (047J acceptance 2) |
+| D1 | 047J | Implemented locally, not merged | 047J §6: the picker lists the host's published list, Create sends `add`, no connection to the outside (641 focused tests, five mutations); the real host is acceptance 7, not run |
+| D2 | 047J | Implemented locally, not merged (nothing changed: the refusals stand) | The refusals exist at `b87f2b3` (`remote_requests.py` → `NOT_CARRIED_START_EDITS`, `NOT_CARRIED_RENAME`); not yet verified for a tab-created bot (047J acceptance 5) |
+| D3 | 047J | Implemented locally, not merged | `tradeable_listing.py` is the one rule for both lists (047J §6, acceptance 4) |
+| D4 | 047J | Implemented locally, not merged | the picker's source ignores any refresh and never falls back; words, not an empty list; the age note (047J §6, acceptance 2) |
