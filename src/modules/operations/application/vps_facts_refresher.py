@@ -171,7 +171,7 @@ class FactsRefresher(IFactsRefreshRequests):
             self._static_due.setdefault(venue, now + STARTUP_GRACE_S)
 
     def _next_job(self, targets: dict[str, RefreshTarget], now: float) -> Job | None:
-        self._take_requests()
+        self._take_requests(now)
         job = self._candidate(targets, now)
         while job is not None and self._candles_are_recent(job, now):
             self._advance_over(job, now)
@@ -198,11 +198,21 @@ class FactsRefresher(IFactsRefreshRequests):
             slot.queue = self._round_of(slot)
         return Job(slot.queue[0], targets[running[0][1]].venue, running[0][1])
 
-    def _take_requests(self) -> None:
+    def _take_requests(self, now: float) -> None:
         with self._state.lock:
             asked, self._state.pending = self._state.pending, []
         for bot_id in asked:
             self._asked.setdefault(bot_id, list(ASKED_ROUND))
+            self._ask_for_the_rules(self._targets[bot_id].venue, now)
+
+    def _ask_for_the_rules(self, venue: TradingVenue, now: float) -> None:
+        """The symbol rules the VPS tab's Connect step needs are read by the venue's static read, which `_sync`
+        schedules only for a venue with an exposed bot: a host holding only DRAFTs on a venue would never publish
+        them, and an asked bot would stay "not read" (`BUG-281`). Asking for a bot brings the venue's static read
+        forward, once; the ceiling and the 30 s per bot bound it like any read."""
+        due = self._static_due.get(venue)
+        if due is None or due > now:
+            self._static_due[venue] = now
 
     def _round_of(self, slot: Slot) -> list[ReadKind]:
         every = self._settings.fills_every_rounds

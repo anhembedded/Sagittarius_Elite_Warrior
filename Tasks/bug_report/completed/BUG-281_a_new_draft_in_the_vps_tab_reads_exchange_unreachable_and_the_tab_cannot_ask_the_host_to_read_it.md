@@ -2,8 +2,8 @@
 
 - **Reported:** 2026-12-19 (the owner, screenshots and a desktop log pasted in chat, on the first live use of Add to VPS against a real host)
 - **Severity:** 🟡 P2 — a bot just added to the VPS cannot finish its Connect step from the tab, so the Plan stays locked and Start waits; the message blames the exchange although the host never tried to reach it. No order, position or money is touched; the workaround is one command on the host.
-- **Status:** Open
-- **Board:** The VPS tab shows a freshly added DRAFT as "Not connected: exchange unreachable" and Retry changes nothing, because the host has not published that bot's exchange facts and the tab sends no request to read them; the words name the wrong cause.
+- **Status:** ✅ Fixed (2026-12-19)
+- **Board:** Root cause: the Connect step's read of a bot the host never read was worded as a `NETWORK` failure ("exchange unreachable") and the tab never sent the host's `refresh-facts`; a host holding only DRAFTs also never published the symbol rules, which only the static read of a venue with an exposed bot writes. Fix: a distinct `HostNotRead` answer, worded with its remedy, the dispatcher asks the host to read and shows its sentence, and an asked bot brings its venue's static read forward.
 - **Context:** Use case [`SPEC-018`](../../../Docs/SPEC/SPEC-018_add_a_bot_to_the_vps.md) → `bots` (`adapters/remote_host/remote_connection.py` → `connection_of`, `adapters/remote_host/remote_requests.py` → `request_of`, `contracts/connect_failure_words.py`) → `operations` (the host's `refresh-facts` verb, `application/vps_facts_refresher.py`)
 - **Environment:** the owner's Windows desktop at `5c92b964` and the real VPS host at `7488f3a5` (Ubuntu 24.04, `sew-run` serving, Spot and Futures mainnet keys saved, no bot ever started on it). Read against `master-warrior` at `de8a74b4`.
 
@@ -22,13 +22,20 @@ Established by reading the code at `master-warrior` `de8a74b4`; not yet proved b
 Not yet established: that `M bot refresh-facts q4ndgx` makes the tab turn Connected (the owner has not reported its result); whether a refresh of a never-started DRAFT is accepted by the host's weight and venue rules.
 
 ## Fix
-Pending. Two parts, at the mechanism: (a) the tab's Refresh exchange check and Retry venue account (and the first read of a newly listed bot) send the host's `refresh-facts` and show the host's own answer; (b) a connect failure that means "the host has not published this yet" gets its own words and kind, not the network's.
+Established by reading `master-warrior` `de8a74b4`, fixed on `claude/bug-281-vps-tab-refresh-facts`:
+1. `remote_connection.py` → `connection_of` answers `HostNotRead` (`bots/contracts/host_not_read.py`) where it answered `NETWORK`. It is its own type, not a `ConnectionFailureKind` member: that vocabulary names what an exchange did, and a new member would have grown six trading tables (labels, exit codes, preflight causes) for a failure no exchange read produces.
+2. `RemoteCommandDispatcher` answers a `GetVenueConnectionQuery` that is `HostNotRead`, on a connected link, by sending `refresh-facts` for the first bot of that venue and symbol (`remote_requests.py` → `refresh_request_of`) and puts the host's own sentence in `HostNotRead.host_said`. The Connect step's first read, Retry and 60 s timer all pass there; the tab opens no connection to the exchange.
+3. `connect_failure_words.py` words it ("the host has not read this bot yet", with Retry); `ConnectStep` shows it as a failed Connect with the same Retry.
+4. The open question "does the host accept a DRAFT" is answered by the code: `ExchangeBotReadRefresh.targets` lists every stored bot of an enabled venue, and `FactsRefresher.request` and `_candidate` serve it. What was missing was the symbol rules: `refresh_static` is their only writer and `_sync` schedules it only for a venue with an exposed bot, so a host holding only DRAFTs would stay "not read" after a refresh. `FactsRefresher._ask_for_the_rules` brings the venue's static read forward when a bot is asked for.
 
 ## Regression test
-Pending: over a fake host with a DRAFT that has no published facts, the VPS tab (1) says the host has not read the bot yet, never "exchange unreachable"; (2) its Retry sends one `refresh-facts` and the Connect step completes after the host publishes; (3) still opens no connection to the exchange (`test_the_vps_tab_opens_no_connection_to_the_exchange.py`).
+- `tests/unit/shell/vps_link/test_the_vps_tab_asks_the_host_to_read_a_bot_it_has_no_facts_for.py` over the real bridge session and dispatcher: the unread DRAFT sends one `refresh-facts`, the answer carries the host's sentence (queued, already fresh, off, unknown bot) and never says unreachable, a published bot sends nothing, a down link asks nothing. Red before the fix: nothing reached the host's door and the strip read "exchange unreachable".
+- `tests/unit/shell/vps_link/test_the_vps_screen_is_the_bots_screen_on_the_host.py` → the same through the real Connect step and identity strip.
+- `tests/unit/modules/operations/vps_feed/test_an_asked_for_refresh.py` → a host holding only a DRAFT reads the venue's static info once when the draft is asked for (red before: zero static reads).
+- `test_the_vps_tab_opens_no_connection_to_the_exchange.py` stays green unchanged.
 
 ## Verification
-Not run.
+Unit tests above and the architecture guards green locally; the full gate is GitHub Actions' run on the PR head. Not proved here: that the tab turns Connected on the owner's real VPS after the host reads the bot (needs the real host and its exchange read).
 
 ## Suggested next steps
 Ask the owner to run `M bot refresh-facts q4ndgx` on the host and report the host's sentence and whether the tab turns Connected: it proves item 3 and gives the workaround. Then fix both parts together with [EPIC-047I](../../epics/EPIC-047_vps_bots_tab/incomplete/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md)'s design, since a bot created in the VPS tab hits the same wait.

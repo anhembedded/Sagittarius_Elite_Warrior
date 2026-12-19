@@ -19,6 +19,9 @@ application internal (`architecture-rule.md` §3.1).
 
 from __future__ import annotations
 
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_not_read import (
+    HostNotRead,
+)
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.connect_failure import (
     ConnectFailure,
 )
@@ -83,3 +86,23 @@ def failure_state(failure: ConnectFailure) -> str:
 ACCOUNT_UNREADABLE = "The account could not be read."
 #: The same, in a few words.
 ACCOUNT_UNREADABLE_STATE = "the account could not be read"
+
+
+#: The few words for a bot the host has not read yet (`BUG-281`): the host is not an exchange, and nothing is down.
+HOST_NOT_READ_STATE = "the host has not read this bot yet"
+
+_HOST_NOT_READ_SENTENCE = (
+    "The host has not published this bot's exchange facts yet, so the tab has nothing to show. "
+    "It was asked to read them: Retry in a moment."
+)
+_HOST_NOT_ASKED_SENTENCE = (
+    "The host has not published this bot's exchange facts yet, and it could not be asked to read them "
+    "while the link is down. Retry when the tab shows connected."
+)
+
+
+def host_not_read_cause(not_read: HostNotRead) -> str:
+    """What the host has not done and what to do about it, with the host's own answer when it gave one."""
+    if not not_read.host_said:
+        return _HOST_NOT_ASKED_SENTENCE
+    return f"{_HOST_NOT_READ_SENTENCE} The host said: {not_read.host_said}"

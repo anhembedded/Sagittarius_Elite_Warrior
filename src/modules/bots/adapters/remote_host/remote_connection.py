@@ -5,7 +5,8 @@ locks the chart and the Plan until it is read. The VPS tab reads nothing at the 
 put together from the host's own reads — the bot's exchange facts (the account), the planner's inputs (fees and
 price) and the symbol's rules — and carries the moment the *host* read them (`read_at`), so the screen shows the
 account's real age. When one of the three was never published, or the host has no key for the venue, the answer
-is the `ConnectFailure` that says so, never a snapshot assembled from defaults.
+is the `ConnectFailure` that says so, never a snapshot assembled from defaults. A read the host never made is
+`HostNotRead`, not a `NETWORK` failure (`BUG-281`): the tab reaches no exchange, so it cannot have failed to.
 
 @par What is not carried
 `holdings` is empty: the host publishes the bot's own balances (`ExchangeFacts`), not the account's list of
@@ -35,6 +36,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.futures_facts import (
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_held_facts import (
     HostHeldFacts,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_not_read import (
+    HostNotRead,
+)
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.commission_rate import (
     CommissionRate,
 )
@@ -58,8 +62,6 @@ from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_ven
     TradingVenue,
 )
 
-#: What the failure names as the read that did not happen (`ConnectFailure.detail`).
-THE_HOST_FACTS = "the facts the host publishes"
 _VENUE_NOT_ENABLED = "the venue is not enabled on the host"
 
 
@@ -78,7 +80,7 @@ def connection_of(
     bots: tuple[BotSnapshot, ...],
     held: HostHeldFacts | None,
     reads: HostExchangeReads | None,
-) -> VenueAccountSnapshot | ConnectFailure:
+) -> VenueAccountSnapshot | ConnectFailure | HostNotRead:
     source = AccountSource.for_venue(venue)
     if held is None:
         return _not_published(source)
@@ -105,8 +107,8 @@ def _venue_refusal(
     return None
 
 
-def _not_published(source: AccountSource) -> ConnectFailure:
-    return ConnectFailure(source, ConnectionFailureKind.NETWORK, THE_HOST_FACTS)
+def _not_published(source: AccountSource) -> HostNotRead:
+    return HostNotRead(source)
 
 
 def _snapshot_for(

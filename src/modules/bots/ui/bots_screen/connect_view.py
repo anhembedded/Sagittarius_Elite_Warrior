@@ -14,6 +14,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.account_view import (
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.connect_failure_words import (
     ACCOUNT_UNREADABLE_STATE,
+    HOST_NOT_READ_STATE,
     state_words,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.connection_read import (
@@ -124,6 +125,10 @@ def _what_available(snapshot: VenueAccountSnapshot) -> str:
 
 def failed_view(failure: ConnectFailure) -> ConnectView:
     return _failed(failure.source, state_words(failure))
+
+
+def host_not_read_view(source: AccountSource) -> ConnectView:
+    return _failed(source, HOST_NOT_READ_STATE)
 
 
 def errored_view(source: AccountSource) -> ConnectView:

@@ -154,3 +154,19 @@ def test_the_candles_are_charged_their_estimate_though_the_header_never_sees_the
     # The header cannot see the sync; the refresher still kept the next read from following it at once.
     after = [t for t, _b, s in source.calls if s != "candles" and t > candles[0][0]]
     assert after[0] - candles[0][0] >= 50 / 72 * 60 - 1.5
+
+
+def test_a_host_holding_only_a_draft_publishes_the_venues_symbol_rules_when_that_draft_is_asked_for() -> (
+    None
+):
+    """`BUG-281`: the symbol rules ride the venue's static read, scheduled only for a venue with an exposed bot, and
+    the VPS tab's Connect step needs them: asking for the draft must bring that read forward."""
+    clock, _venue, source, refresher = _booted(bots=0, at_rest=("draft001",))
+    drive(refresher, clock, 300)
+    assert source.reads_of("static") == 0
+
+    refresher.request("draft001")
+    drive(refresher, clock, 200)
+
+    assert source.reads_of("static") == 1
+    assert source.reads_of("facts") >= 1

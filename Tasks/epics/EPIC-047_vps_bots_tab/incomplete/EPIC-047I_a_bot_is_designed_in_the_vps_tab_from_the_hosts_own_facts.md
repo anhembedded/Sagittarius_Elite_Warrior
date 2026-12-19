@@ -24,7 +24,7 @@ In the VPS Bots tab `New bot…` is off with `NO_NEW_BOT_HERE` ("Create a bot in
 | PRB-2 | It is not known which of the editor's helpers (`Suggest from ATR`, `Suggest from Bollinger`, `Fit levels`, the Plan rows' checks) work over the host's published facts | Nobody has traced each helper's reads for the VPS tab |
 | PRB-3 | Save and start and a rename are refused in the tab | Deliberate limits of `remote_requests.py` (one command, one audit line, the host's own gate); whether version one lifts them is undecided |
 | PRB-4 | A symbol the owner types by hand would bypass the picker | `BUG-155`: a free-text symbol field beside `SymbolPickerOverlay` is a reuse defect (review A7) |
-| PRB-5 | A bot made in the tab, like one added with Add to VPS, stays at "Not connected: exchange unreachable" and its Plan stays locked | [`BUG-281`](../../../bug_report/incomplete/BUG-281_a_new_draft_in_the_vps_tab_reads_exchange_unreachable_and_the_tab_cannot_ask_the_host_to_read_it.md): the host reads a DRAFT's facts only when asked, and the tab sends no `refresh-facts`; the words name the network, not the missing publication |
+| PRB-5 | A bot made in the tab, like one added with Add to VPS, stays at "Not connected: exchange unreachable" and its Plan stays locked | [`BUG-281`](../../../bug_report/completed/BUG-281_a_new_draft_in_the_vps_tab_reads_exchange_unreachable_and_the_tab_cannot_ask_the_host_to_read_it.md): the host reads a DRAFT's facts only when asked, and the tab sends no `refresh-facts`; the words name the network, not the missing publication |
 
 ### 1.3 Required inputs
 All at commit `ec5a74a8` unless stated.

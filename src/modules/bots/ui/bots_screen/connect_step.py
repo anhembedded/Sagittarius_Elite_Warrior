@@ -42,6 +42,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.connect_failure_words 
     ACCOUNT_UNREADABLE,
     THE_ACCOUNT,
     failure_cause,
+    host_not_read_cause,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_not_read import (
+    HostNotRead,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bot_readiness_fsm_matrix import (
     CONNECTED_STATES,
@@ -61,6 +65,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.connect_view impo
     connecting_view,
     errored_view,
     failed_view,
+    host_not_read_view,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.fenced_reads import (
     FencedReads,
@@ -210,9 +215,15 @@ class ConnectStep(QObject):
             self._forget(answer.source)
             self._failed(answer.source, failure_cause(answer), answer.detail)
             self._transition(ReadinessEvent.READ_FAILED, failed_view(answer), None)
+        elif isinstance(answer, HostNotRead):
+            self._forget(answer.source)
+            self._failed(answer.source, host_not_read_cause(answer), "")
+            self._transition(
+                ReadinessEvent.READ_FAILED, host_not_read_view(answer.source), None
+            )
         else:
             raise TypeError(
-                f"a connect read answers a snapshot or a failure, not {answer!r}"
+                f"a connect read answers a snapshot, a failure or a host that has not read the bot, not {answer!r}"
             )
 
     def _on_account_failed(self, _kind: ReadKind, label: str, detail: str) -> None:
