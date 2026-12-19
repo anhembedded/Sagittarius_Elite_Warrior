@@ -19,8 +19,6 @@ from Sagittarius_Elite_Warrior.src.modules.market_data.adapters.binance.klines_t
     klines_type_for,
 )
 from Sagittarius_Elite_Warrior.src.modules.market_data.adapters.binance.market_metadata_parser import (
-    DEFAULT_STATUS,
-    BinanceMetadataKey,
     parse_binance_symbol_metadata,
 )
 from Sagittarius_Elite_Warrior.src.modules.market_data.adapters.binance.raw_kline_mapping import (
@@ -37,6 +35,9 @@ from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.i_exchange_clie
 from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.symbol_market_metadata import (
     SymbolMarketMetadata,
 )
+from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.tradeable_listing import (
+    tradeable_symbols,
+)
 
 logger = logging.getLogger("App.ExchangeClient")
 
@@ -44,13 +45,6 @@ logger = logging.getLogger("App.ExchangeClient")
 #: per-symbol entries — distinct from BinanceMetadataKey.FILTERS, which is
 #: the nested filter list *inside* one such entry (BOT-102).
 _EXCHANGE_INFO_SYMBOLS_KEY = "symbols"
-#: `EPIC-027D` — a Futures catalog also lists dated delivery contracts
-#: (`BTCUSDT_251226`). Only perpetuals are offered: a dated contract is a
-#: different instrument, and its `_` cannot be a shard name. Spot entries carry
-#: no contract type, so they default to passing.
-_CONTRACT_TYPE_KEY = "contractType"
-_PERPETUAL = "PERPETUAL"
-
 #: Klines per yielded chunk in `stream_historical_klines` (BUG-025) — matches
 #: Binance's own per-request page size, so a chunk boundary always lines up
 #: with a page boundary already paid for over the network.
@@ -327,17 +321,7 @@ class PythonBinanceClient(IExchangeClient):
         return map_raw_klines(raw_klines, symbol, interval.value)
 
     def get_available_symbols(self, market: MarketType) -> list[str]:
-        symbols_raw = self._exchange_info_entries(market)
-        tradeable = {
-            str(entry.get(BinanceMetadataKey.SYMBOL.value, "")).upper()
-            for entry in symbols_raw
-            if isinstance(entry, dict)
-            and str(entry.get(BinanceMetadataKey.STATUS.value, "")).upper()
-            == DEFAULT_STATUS
-            and entry.get(_CONTRACT_TYPE_KEY, _PERPETUAL) == _PERPETUAL
-        }
-        tradeable.discard("")
-        return sorted(tradeable)
+        return list(tradeable_symbols(self._exchange_info_entries(market)))
 
     def get_symbol_metadata(self, market: MarketType) -> list[SymbolMarketMetadata]:
         """`BUG-127` — the half of `exchangeInfo` this adapter used to drop.
