@@ -4,7 +4,7 @@
 **Task type:** Execution
 **Reasoning demand:** Low — one string on one line; the choice of a time over an age is settled below.
 **Readiness:** Ready — the problem, the line, the test and the guard are known; the owner accepted the decision record that lists it.
-**Board:** The Connect line ends with the time the account was read ("… · key can trade · read 19:13:28"), so a figure the host read earlier no longer looks live (E1 of the 2026-12-19 venue-account decision).
+**Board:** The Connect line ends with the date and time the account was read ("… · key can trade · read 2026-12-19 19:13:28"), so a figure the host read earlier no longer looks live (E1 of the 2026-12-19 venue-account decision).
 **Source:** the owner, 2026-12-19, after the line "Spot Mainnet: Connected · 140.33 USDT available" stayed through a balance change; accepted with *"duyệt hết làm đi"* ([decision record](../epics/EPIC-047_vps_bots_tab/DECISION_2026-12-19_a_venues_account_is_read_once_and_shared.md), child E1).
 **Risk:** 🟢 — text of one view; no read, no weight, no order.
 **Complexity:** S — one function and its tests.
