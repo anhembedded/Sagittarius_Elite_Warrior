@@ -14,6 +14,9 @@ from Sagittarius_Elite_Warrior.src.core.contracts.testing.recording_notifier imp
     RecordingNotifier,
 )
 from Sagittarius_Elite_Warrior.src.core.vo.market_type import MarketType
+from Sagittarius_Elite_Warrior.src.modules.bots.adapters.bots_venue_symbol_catalog import (
+    BotsVenueSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_venue_choices import (
     GetVenueChoicesQuery,
     GetVenueChoicesQueryHandler,
@@ -112,7 +115,10 @@ def _dialog(qtbot, choices: tuple[VenueChoice, ...]) -> NewBotDialog:
     catalog = FakeSymbolCatalog(["BTCUSDT"], MarketType.SPOT)
     catalog.seed(["BTCUSDT"], MarketType.FUTURES_USD_M)
     symbols = NewBotSymbols(
-        catalog, _InlinePool(), SymbolPreferences(), RecordingNotifier()
+        BotsVenueSymbolCatalog(catalog),
+        _InlinePool(),
+        SymbolPreferences(),
+        RecordingNotifier(),
     )
     dialog = NewBotDialog(["grid"], choices, symbols)
     qtbot.addWidget(dialog)

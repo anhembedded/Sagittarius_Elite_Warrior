@@ -1,14 +1,14 @@
 # EPIC-047I — The design that lets the VPS Bots tab create a bot from the host's own facts is written, compared and put to the owner
 
-**Status:** 🟡 In progress — design written 2026-12-19 (acceptance 1–5, in review); waits for the owner's answer to the [decision record](../DECISION_2026-12-19_the_vps_tab_lists_the_hosts_symbols.md) (acceptance 6)
+**Status:** ✅ Done (2026-12-19) — designed, reviewed (PR #770, round 2 PASS), the owner chose OPT-A2 (*"Chọn A2, trễ 24h"*) and [EPIC-047J](../incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) is `Ready`
 **Task type:** Design
 **Reasoning demand:** High — the symbol list must reach the tab without a Binance connection from the desktop, under the host's REST weight ceiling, without a free-text symbol field; three constraints that pull against each other
-**Readiness:** Ready — inputs localised at `ec5a74a8`, the options framed below; the choice between them is this task's work, and it ends at the owner's answer
+**Readiness:** Ready — inputs localised at `ec5a74a8`, the options framed below; the choice between them was this task's work, and it ended at the owner's answer
 **Source:** the owner, 2026-12-19, after the tab first connected to a real host: *"tui muốn VSP là serve á, còn UI là client, vậy khi kết nối được rùi thì UI phải làm được mấy việc đó chứ nhỉ?"* ("I want the VPS to be the server and the UI the client, so once connected the UI should be able to do those things, no?"); rewritten as an executable contract on the owner's request of the same day
 **Risk:** 🟢 — documents only; no code, setting or order changes
 **Complexity:** M — about fifteen files to read, one design section, one decision record, one downstream contract
 **Epic:** [EPIC-047](../README.md)
-**Depends on:** [EPIC-047E](../completed/EPIC-047E_the_vps_bots_tab.md) and [EPIC-047H](EPIC-047H_the_host_serves_market_data_and_refreshed_facts_to_the_bridge.md) (merged). Advised, not decided by the owner (decision O1): the owner runs row 11 of [`headless_runbook.md`](../../../../Docs/OPERATIONS/headless_runbook.md) §14.6 first.
+**Depends on:** [EPIC-047E](../completed/EPIC-047E_the_vps_bots_tab.md) and [EPIC-047H](../incomplete/EPIC-047H_the_host_serves_market_data_and_refreshed_facts_to_the_bridge.md) (merged). Advised, not decided by the owner (decision O1): the owner runs row 11 of [`headless_runbook.md`](../../../../Docs/OPERATIONS/headless_runbook.md) §14.6 first.
 
 ---
 
@@ -48,7 +48,7 @@ All at commit `ec5a74a8` unless stated.
 | `Docs/MODULES/bots/` | the file that draws the VPS tab and Add to VPS (`05-building-blocks.md` "Built: Add to VPS…", `06-runtime.md` "Add to VPS…") | Reference | Current |
 
 ### 1.4 Scope
-- **In scope:** a design section in this file (§4.1 filled with the options compared and a recommendation); a decision record `DECISION_<date>_the_vps_tab_lists_the_hosts_symbols.md` in the epic folder, Proposed until the owner answers; the contract of [EPIC-047J](EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) brought to `Ready` once the owner answers.
+- **In scope:** a design section in this file (§4.1 filled with the options compared and a recommendation); a decision record `DECISION_<date>_the_vps_tab_lists_the_hosts_symbols.md` in the epic folder, Proposed until the owner answers; the contract of [EPIC-047J](../incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) brought to `Ready` once the owner answers.
 - **Out of scope:** any change under `src/`, `tests/`, `scripts/`; the Backtest workbench in the tab (decision O3 of 2026-12-19); editing keys, alert channels or the loss cap remotely (epic README §5).
 - **Invariants to preserve:** the VPS tab opens no connection to Binance, signed or public (2026-10-27 D1; held by the two tests above, baseline 0); the bridge calls no exchange and loads no key, new data reaches it as files the host writes (D2); the host's REST reads stay under the weight ceiling of D4 (3 % of the venue's minute weight by default) and never use the exit reserve; one `QAction` per command and the symbol is chosen in `SymbolPickerOverlay`, never typed (`BUG-155`); a mainnet start still asks for the venue's name and the host judges it; no threshold on orders, positions or money is set here.
 
@@ -68,7 +68,7 @@ All at commit `ec5a74a8` unless stated.
 - [x] 3. PRB-5 is answered: where the tab asks the host to read a new bot's facts (the verb exists host-side, `bot refresh-facts`), whether `BUG-281` is fixed in this task's execution child or first on its own, and the words for the unpublished case.
 - [x] 4. PRB-3 is answered: a recommendation for Save and start and rename in version one, with what the host's door would need.
 - [x] 5. A decision record in the epic folder, Proposed, with the Constitution check for any default it proposes, and the owner's question in the form of `report-rule.md` §2.
-- [ ] 6. After the owner answers: the decision record Accepted with the owner's words, and [EPIC-047J](EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) filled to all seven Definition of Ready gates and marked `Ready`.
+- [x] 6. After the owner answers (done 2026-12-19: the record's D1 is Accepted with the owner's words, O1 and O2 answered; 047J carries all seven gates and `Readiness: Ready`): the decision record Accepted with the owner's words, and [EPIC-047J](../incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) filled to all seven Definition of Ready gates and marked `Ready`.
 
 ## 3a. Reuse
 None: no UI or application need — this task writes documents. The design it produces must name the reuse for 047J (`NewBotDialog`, `SymbolPickerOverlay`, `ISymbolPickerSource`, the tab's existing `RemoteCommandDispatcher`).
@@ -161,9 +161,9 @@ What the host's door would need to lift them later (a decision for the owner, no
 ## 6. Verification
 | AC | Check | Tier | Expected result | Evidence | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1–4 | A reader opens each cited `path` → `symbol` at `b87f2b3` | manual | every citation resolves and says what §4.1 claims | The author read every file cited in §4.1 and the decision record at `b87f2b3` (2026-12-19); the independent re-read is the reviewer's round 1 on PR #770, whose F1 to F6 this revision answers | Author: done; independent: round 1 done (PR #770 comment), re-review pending |
+| 1–4 | A reader opens each cited `path` → `symbol` at `b87f2b3` | manual | every citation resolves and says what §4.1 claims | The author read every file cited in §4.1 and the decision record at `b87f2b3` (2026-12-19); the independent re-read is the reviewer's round 1 on PR #770, whose F1 to F6 this revision answers | Author: done; independent: PR #770 round 1 NEEDS_REVISION (F1 to F6, fixed) and round 2 PASS |
 | 4 | `python3 scripts/check_skill_prompt_references.py` and `PYTHONPATH=.. python -m pytest tests/unit/test_task_board_is_consistent.py -q` | document guards | exit 0 | See the PR's Verification section | See PR |
-| 5 | The owner's answer quoted in the record; 047J's seven DoR sections filled | manual | `Readiness: Ready` on 047J with no open fork | Not done: waits for the owner (acceptance 6) | Not done |
+| 6 | The owner's answer quoted in the record; 047J's seven DoR sections filled | manual | `Readiness: Ready` on 047J with no open fork | The record's header and O1, O2 quote *"Chọn A2, trễ 24h"* (relayed by the coordinating session); 047J §1.3 to §6 hold the seven gates, no open owner question | Pass (the relay of the owner's words is the coordinator's) |
 
 - **Review:** the owner asked for a design review of this PR before the question reaches them (docs-only PRs normally get none); one reviewer session, its verdict one PR comment.
 
@@ -176,5 +176,5 @@ Rewritten 2026-12-19 in the contract format the owner adopted the same day (`.cl
 ## Implementation notes (2026-12-19, author session)
 - **Established, at `b87f2b3`:** no venue-wide symbol list is published; the host already reads the whole `exchangeInfo` daily and keeps only its bots' symbols in `host-reads.json`; the static read is scheduled only for a venue with an exposed or asked bot; the trading cache has no enumerator and no contract type; the desktop's stored list has no timestamp and falls to Binance when empty. Every editor helper but the symbol list is served by an existing query and root (PRB-2).
 - **Not established:** the size of a venue's name list on the wire (≈ estimate, 047J measures it); Spot `exchangeInfo` weight 20 is the tree's recorded figure, not re-measured; the time to the first Plan check on a new bot (≈ two minutes at the Futures ceiling by planning weights) is not timed on a real host.
-- **Not done:** acceptance 6 (the owner's answer, 047J to `Ready`). 047J's readiness is untouched.
+- **Acceptance 6, 2026-12-19:** the owner answered O1 and O2 (A2; the 24 h bound accepted; no venue-level refresh verb); D1 Accepted, D2 to D4 stand. 047J was completed to all seven Definition of Ready gates and marked `Ready`: its plan has twelve steps, about 17 `src/` files; the Found-in-047I rows (the first bot on a venue, the shared tradeable rule, the per-venue port) are its steps 1 to 8. The plan avoids the cache enumerator 047I priced: `listed_symbols()` is taken from the payload `refresh()` already parses.
 - **Docs touched:** none under `Docs/`; the design changes `Docs/MODULES/bots/` with 047J's code.

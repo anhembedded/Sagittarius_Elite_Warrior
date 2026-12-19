@@ -24,6 +24,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_held_facts import
     SymbolLease,
     VenueKeyState,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.venue_symbols_read import (
+    HostVenueSymbols,
+    VenueSymbolsRead,
+)
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.host_facts_document import (
     HostFactsDocument,
     HostFactsHeader,
@@ -35,6 +39,9 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.market_data_docu
     FormingCandle,
     MarketDataDocument,
     SymbolMarket,
+)
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.venue_symbols_document import (
+    VenueSymbolsDocument,
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.symbol_order_metadata import (
     PercentPriceBand,
@@ -171,4 +178,24 @@ def full_host_reads() -> HostReadsDocument:
 def minimal_host_reads() -> HostReadsDocument:
     return HostReadsDocument(
         HostFactsHeader(1, WRITTEN, 30, pid=1), HostExchangeReads()
+    )
+
+
+def full_venue_symbols() -> VenueSymbolsDocument:
+    return VenueSymbolsDocument(
+        HostFactsHeader(11, WRITTEN, 30, pid=4242),
+        HostVenueSymbols(
+            (
+                VenueSymbolsRead(
+                    TradingVenue.FUTURES_TESTNET, WRITTEN, ("BTCUSDT", "ETHUSDT")
+                ),
+                VenueSymbolsRead(TradingVenue.SPOT_TESTNET, WRITTEN, ("BNBUSDT",)),
+            )
+        ),
+    )
+
+
+def minimal_venue_symbols() -> VenueSymbolsDocument:
+    return VenueSymbolsDocument(
+        HostFactsHeader(1, WRITTEN, 30, pid=1), HostVenueSymbols()
     )

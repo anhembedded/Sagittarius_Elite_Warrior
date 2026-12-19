@@ -91,6 +91,9 @@ class StaticMetadataProvider(IMarketMetadataProvider):
     def refresh(self) -> None:
         raise NotImplementedError
 
+    def listed_symbols(self) -> tuple[str, ...]:
+        return tuple(sorted(self._catalog))
+
 
 def static_metadata_provider(
     price_band: PercentPriceBand | None = None,

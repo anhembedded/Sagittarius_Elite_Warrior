@@ -138,6 +138,9 @@ class SimulatedSource(IBotReadRefresh):
             for bot, exposed in sorted(rows)
         )
 
+    def venues(self) -> tuple[TradingVenue, ...]:
+        return (VENUE,)
+
     def refresh(self, bot_id: str, scope: RefreshScope) -> RefreshOutcome:
         self.calls.append((self.venue.clock.seconds, bot_id, scope.value))
         self.venue.spend(

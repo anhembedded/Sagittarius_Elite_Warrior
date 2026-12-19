@@ -23,6 +23,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.adapters.latest_exchange_reads i
 from Sagittarius_Elite_Warrior.src.modules.bots.adapters.latest_venue_reads import (
     LatestVenueReads,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.adapters.latest_venue_symbols import (
+    LatestVenueSymbols,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_bot_fills import (
     GetBotFillsQuery,
 )
@@ -84,6 +87,9 @@ from Sagittarius_Elite_Warrior.src.modules.trading.contracts.request_priority im
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.symbol_order_metadata import (
     SymbolOrderMetadata,
+)
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.symbol_rules_unavailable_error import (
+    SymbolRulesUnavailableError,
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.testing.fake_market_metadata_provider import (
     FakeMarketMetadataProvider,
@@ -150,6 +156,7 @@ class _World:
         self.sync = FakeMarketDataSync()
         self.venue_reads = LatestVenueReads()
         self.exchange_reads = LatestExchangeReads()
+        self.venue_symbols = LatestVenueSymbols()
         self.add("aaaaaa", state)
         self.refresh = ExchangeBotReadRefresh(
             self.store,
@@ -164,6 +171,7 @@ class _World:
             FakeMarketDataSources().serving(
                 FakeMarketDataSources.ports(VENUE.market_data_venue, sync=self.sync)
             ),
+            self.venue_symbols,
         )
 
     def add(self, bot_id: str, state: BotLifecycleState) -> None:
@@ -298,6 +306,50 @@ def test_the_static_info_is_read_again_and_the_bots_symbol_rules_are_kept() -> N
     assert world.provider.refreshes == 1
     (rules,) = world.exchange_reads.latest().symbol_rules
     assert (rules.venue, rules.symbol, rules.read_at) == (VENUE, "BTCUSDT", NOW)
+
+
+def test_the_static_read_records_every_symbol_the_venue_lists_not_only_the_bots() -> (
+    None
+):
+    """`EPIC-047J`: the list New bot offers in the VPS tab is the venue's, so it is kept for a symbol no bot is on."""
+    world = _World()
+    world.provider.seed([_rules("BTCUSDT"), _rules("ETHUSDT"), _rules("SOLUSDT")])
+
+    outcome = world.refresh.refresh_static(VENUE)
+
+    (held,) = world.venue_symbols.latest().venues
+    assert outcome.read_at == NOW
+    assert (held.venue, held.read_at) == (VENUE, NOW)
+    assert held.symbols == ("BTCUSDT", "ETHUSDT", "SOLUSDT")
+
+
+def test_a_failed_static_read_leaves_the_last_list_and_its_read_at() -> None:
+    world = _World()
+    world.provider.seed([_rules("BTCUSDT")])
+    world.refresh.refresh_static(VENUE)
+    world.provider.seed([_rules("BTCUSDT"), _rules("ETHUSDT")])
+    world.provider.refresh_failure = SymbolRulesUnavailableError(
+        "the catalog could not be read"
+    )
+
+    outcome = world.refresh.refresh_static(VENUE)
+
+    (held,) = world.venue_symbols.latest().venues
+    assert outcome.read_at is None
+    assert held.symbols == ("BTCUSDT",)
+
+
+def _rules(symbol: str) -> SymbolOrderMetadata:
+    return SymbolOrderMetadata(
+        symbol,
+        "TRADING",
+        Decimal("0.001"),
+        Decimal("0.01"),
+        Decimal(10),
+        None,
+        None,
+        NOW,
+    )
 
 
 def test_the_candles_are_synced_for_each_pinned_timeframe_back_one_charts_window() -> (

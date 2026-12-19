@@ -23,6 +23,12 @@ from Sagittarius_Elite_Warrior.src.modules.trading.contracts.i_symbol_order_meta
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.symbol_order_metadata import (
     SymbolOrderMetadata,
 )
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.symbol_rules_unavailable_error import (
+    SymbolRulesUnavailableError,
+)
+from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.tradeable_listing import (
+    tradeable_symbols,
+)
 
 logger = logging.getLogger("App.SpotMetadata")
 
@@ -39,6 +45,7 @@ class SpotMetadataProvider(IMarketMetadataProvider):
     ) -> None:
         self._session_factory = session_factory
         self._cache = cache
+        self._listed: tuple[str, ...] | None = None
 
     def get_or_fetch(self, symbol: str) -> SymbolOrderMetadata | None:
         cached = self._cache.get(symbol)
@@ -52,6 +59,15 @@ class SpotMetadataProvider(IMarketMetadataProvider):
             client = self._session_factory.create_metadata_client()
             payload = client.get_exchange_info()
         entries = parse_spot_exchange_info(payload)
+        self._listed = tradeable_symbols(payload.get("symbols", []))
         for entry in entries:
             self._cache.put(entry)
         logger.info("Spot exchangeInfo refreshed: %d symbols cached.", len(entries))
+
+    def listed_symbols(self) -> tuple[str, ...]:
+        listed = self._listed
+        if listed is None:
+            raise SymbolRulesUnavailableError(
+                "the Spot symbol list has not been read yet"
+            )
+        return listed

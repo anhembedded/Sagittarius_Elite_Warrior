@@ -9,10 +9,16 @@ from typing import Any
 from Sagittarius_Elite_Warrior.src.core.contracts.i_command_dispatcher import (
     ICommandDispatcher,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.adapters.remote_host.remote_symbol_catalog import (
+    RemoteSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_log_chunk import (
     BotLogChunk,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_line import HostLine
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_symbol_catalog import (
+    IVenueSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_vps_tab import IVpsTab
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bots_dependencies import (
     BotsBackend,
@@ -60,6 +66,8 @@ class TabOnTheWorld(IVpsTab):
         self._tab = tab
         self._dispatcher = build_dispatcher(tab, local)[0]
         self.opened_count = 0
+        #: What the link says now; a test sets another to see what follows a lost link.
+        self.status = LinkStatus(LinkState.CONNECTED, "connected")
 
     def commands(self) -> ICommandDispatcher:
         return self._dispatcher
@@ -67,11 +75,14 @@ class TabOnTheWorld(IVpsTab):
     def candle_feed(self, venue: TradingVenue) -> ICandleFeed:
         return HostCandleFeed(venue, self._tab.world, ROOTS)
 
+    def symbols(self) -> IVenueSymbolCatalog:
+        return RemoteSymbolCatalog(self._tab.world)
+
     def host_line(self) -> HostLine:
         return host_state_line(
             "nathan-warrior",
             self._tab.world.current(),
-            LinkStatus(LinkState.CONNECTED, "connected"),
+            self.status,
             datetime.now(UTC),
         )
 

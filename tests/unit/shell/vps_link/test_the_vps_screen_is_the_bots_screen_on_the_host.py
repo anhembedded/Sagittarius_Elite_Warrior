@@ -32,13 +32,17 @@ from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.typed_venue_conse
     TypedVenueConsent,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.vps_backend import (
-    NO_NEW_BOT_HERE,
+    NEW_BOT_NEEDS_THE_HOST,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.vps_command_ids import (
     vps_command_id,
 )
 from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
     TradingVenue,
+)
+from Sagittarius_Elite_Warrior.src.support.wire.desk.contracts.link_status import (
+    LinkState,
+    LinkStatus,
 )
 from Sagittarius_Elite_Warrior.tests.unit.modules.bots.ui.bots_screen.bots_answers import (
     Answers,
@@ -81,15 +85,42 @@ def test_the_line_above_the_tab_names_the_host_and_says_it_is_connected(
     assert "connected" in line.text
 
 
-def test_new_bot_is_off_with_its_reason_not_hidden(
+def test_new_bot_works_while_the_host_is_connected(
     tab: VpsTabWorld, tmp_path: Path, qtbot: QtBot
 ) -> None:
+    """`EPIC-047J`: the tab creates a bot itself; its symbols are the host's."""
     vps = open_vps_screen(tmp_path, qtbot, tab)
+    vps.screen.view.host_line.draw_line()
 
     new_bot = vps.actions.action(vps_command_id(NEW_BOT))
 
+    assert new_bot.isEnabled()
+    assert vps.screen.view.model.new_bot_unavailable == ""
+
+
+def test_new_bot_is_off_with_the_lines_words_while_the_host_is_not_reachable_and_back_when_it_is(
+    tab: VpsTabWorld, tmp_path: Path, qtbot: QtBot
+) -> None:
+    vps = open_vps_screen(tmp_path, qtbot, tab)
+    view = vps.screen.view
+    view.host_line.draw_line()
+    new_bot = vps.actions.action(vps_command_id(NEW_BOT))
+
+    vps.tab.status = LinkStatus(
+        LinkState.RECONNECTING, "disconnected, data as of 12:03:41 UTC; reconnecting"
+    )
+    view.host_line.draw_line()
+
     assert not new_bot.isEnabled()
-    assert vps.screen.view.model.new_bot_unavailable == NO_NEW_BOT_HERE
+    reason = view.model.new_bot_unavailable
+    assert reason.startswith(NEW_BOT_NEEDS_THE_HOST)
+    assert "data as of 12:03:41 UTC" in reason
+
+    vps.tab.status = LinkStatus(LinkState.CONNECTED, "connected")
+    view.host_line.draw_line()
+
+    assert new_bot.isEnabled()
+    assert view.model.new_bot_unavailable == ""
 
 
 def test_the_backtest_tab_is_off_and_says_why(
@@ -152,16 +183,32 @@ def test_the_vps_screen_asks_the_real_money_question_by_typing_every_time(
     assert len(asked) == 2
 
 
-def test_new_bot_requested_by_another_way_still_reads_no_symbols(
+def test_new_bot_requested_by_another_way_opens_nothing_while_the_host_is_not_reachable(
     tab: VpsTabWorld, tmp_path: Path, qtbot: QtBot
 ) -> None:
+    vps = open_vps_screen(tmp_path, qtbot, tab)
+    vps.screen.settle()
+    vps.tab.status = LinkStatus(LinkState.RECONNECTING, "disconnected; reconnecting")
+    vps.screen.view.host_line.draw_line()
+
+    vps.screen.view.model.new_bot_requested.emit()
+    vps.screen.settle()
+
+    assert vps.screen.answers.asked == []
+    assert vps.screen.market_sources.asked == []
+
+
+def test_new_bot_while_connected_opens_the_dialog_and_reads_no_exchange(
+    tab: VpsTabWorld, tmp_path: Path, qtbot: QtBot
+) -> None:
+    """`EPIC-047J`: the symbols come from the host's file, so the Bots tab's market sources are not asked."""
     vps = open_vps_screen(tmp_path, qtbot, tab)
     vps.screen.settle()
 
     vps.screen.view.model.new_bot_requested.emit()
     vps.screen.settle()
 
-    assert vps.screen.answers.asked == []
+    assert len(vps.screen.answers.asked) == 1
     assert vps.screen.market_sources.asked == []
 
 

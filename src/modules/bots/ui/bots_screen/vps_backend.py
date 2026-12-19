@@ -5,8 +5,9 @@
     venue every time (`TypedVenueConsent`);
   · the Backtest workbench is not offered: it syncs and replays candles from Binance, which this tab never reads (decision
     record 2026-10-27, D6), and says so where its page would be;
-  · New bot is disabled with its reason: its symbol list is the exchange's, and a bot is created in the Bots tab and sent with
-    Add to VPS (`EPIC-047E` PR 3);
+  · New bot works while the host is connected (`EPIC-047J`): its symbols are the host's, listed from what it published
+    (`IVpsTab.symbols`), and the bot is created on the host as a DRAFT through the host's own gate. With the host not
+    reachable it is off, with the line's own words as its reason;
   · the line above the tab: host, keys, connected or not, the facts' age (charter O5).
 Its strategy commands are the Bots tab's own, over the venues of the container the tab is given: the shell hands it a container
 that serves none of this computer's venues, so its strategy commands are `HostStrategies` (`vps_strategies`): Arm and Disarm carried
@@ -21,6 +22,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QObject
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_line import HostLine
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_vps_tab import IVpsTab
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.backtest_workbench.backtest_workbench import (
     WorkbenchPorts,
@@ -77,10 +79,7 @@ NO_BACKTEST_HERE = (
 NO_ADD_TO_VPS_HERE = (
     "Add to VPS is done from the Bots tab: this tab already shows the host's bots."
 )
-NO_NEW_BOT_HERE = (
-    "Create a bot in the Bots tab and send it with Add to VPS: this tab reads no symbol list "
-    "from the exchange."
-)
+NEW_BOT_NEEDS_THE_HOST = "New bot needs the host: "
 
 
 def unavailable_workbench(_venue: TradingVenue) -> WorkbenchPorts:
@@ -94,6 +93,7 @@ def vps_dependencies(tab: IVpsTab, local: BotsDependencies) -> BotsDependencies:
         local,
         commands=tab.commands(),
         feeds=tab.candle_feed,
+        symbols=tab.symbols(),
         workbench_ports=unavailable_workbench,
         consent=TypedVenueConsent(ask_typed_venue),
     )
@@ -105,10 +105,22 @@ def _opened(tab: IVpsTab, view: BotsView) -> None:
     view.host_line.draw_line()
 
 
+def new_bot_unavailable_for(line: HostLine) -> str:
+    """Why New bot is off for the line above the tab now; `""` while the host is connected and its data is current."""
+    return "" if line.ok else f"{NEW_BOT_NEEDS_THE_HOST}{line.text}"
+
+
+def follow_host_line(view: BotsView) -> None:
+    """New bot follows the line above the tab: on while the host is reachable, off with the line's words otherwise."""
+    view.host_line.line_drawn.connect(
+        lambda line: view.model.set_new_bot_unavailable(new_bot_unavailable_for(line))
+    )
+
+
 def vps_arrangement(tab: IVpsTab) -> Callable[[BotsView], None]:
     def arrange(view: BotsView) -> None:
+        follow_host_line(view)
         view.show_host_line(tab.host_line)
-        view.model.set_new_bot_unavailable(NO_NEW_BOT_HERE)
         view.model.set_add_to_vps_unavailable(NO_ADD_TO_VPS_HERE)
         FirstShown(view, lambda: _opened(tab, view))
 

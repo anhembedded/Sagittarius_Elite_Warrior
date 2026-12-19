@@ -8,11 +8,17 @@ from Sagittarius_Elite_Warrior.src.core.contracts.i_command_dispatcher import (
 from Sagittarius_Elite_Warrior.src.modules.bots.adapters.held_host_exchange_reads import (
     HeldHostExchangeReads,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.adapters.held_host_venue_symbols import (
+    HeldHostVenueSymbols,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.adapters.latest_exchange_reads import (
     LatestExchangeReads,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.adapters.latest_venue_reads import (
     LatestVenueReads,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.adapters.latest_venue_symbols import (
+    LatestVenueSymbols,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.adapters.trading_host_held_facts import (
     TradingHostHeldFacts,
@@ -34,11 +40,17 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_host_exchange_reads 
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_host_held_facts import (
     IHostHeldFacts,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_host_venue_symbols import (
+    IHostVenueSymbols,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_latest_exchange_reads import (
     ILatestExchangeReads,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_latest_venue_reads import (
     ILatestVenueReads,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_latest_venue_symbols import (
+    ILatestVenueSymbols,
 )
 from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.i_market_data_sources import (
     IMarketDataSources,
@@ -70,6 +82,12 @@ def bind_host_facts(container: IContainer) -> None:
         IHostExchangeReads,
         lambda c: HeldHostExchangeReads(c.resolve(ILatestExchangeReads)),
     )
+    # `EPIC-047J`: the symbols each venue lists, read by the venue's static read, and the port that reads them.
+    container.singleton(ILatestVenueSymbols, LatestVenueSymbols())
+    container.singleton(
+        IHostVenueSymbols,
+        lambda c: HeldHostVenueSymbols(c.resolve(ILatestVenueSymbols)),
+    )
     container.singleton(IBotReadRefresh, _build_bot_read_refresh)
 
 
@@ -95,4 +113,5 @@ def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
         container.resolve(ILatestVenueReads),
         container.resolve(ILatestExchangeReads),
         container.resolve(IMarketDataSources),
+        container.resolve(ILatestVenueSymbols),
     )

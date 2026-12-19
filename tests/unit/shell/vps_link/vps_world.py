@@ -18,6 +18,7 @@ from Sagittarius_Elite_Warrior.src.core.contracts.link_profile import (
 from Sagittarius_Elite_Warrior.src.modules.operations.composition.wire_roots import (
     HOST_READS_DOCUMENT_ROOT,
     MARKET_DATA_DOCUMENT_ROOT,
+    VENUE_SYMBOLS_DOCUMENT_ROOT,
 )
 from Sagittarius_Elite_Warrior.src.shell.vps_link.link_host_control import (
     LinkHostControl,
@@ -55,6 +56,7 @@ from Sagittarius_Elite_Warrior.tests.unit.support.wire.bridge.bridge_world impor
 from Sagittarius_Elite_Warrior.tests.unit.support.wire.contract.samples_operations import (
     full_host_reads,
     full_market_data,
+    full_venue_symbols,
 )
 from Sagittarius_Elite_Warrior.tests.unit.support.wire.desk.desk_world import (
     DESK_HELLO,
@@ -68,12 +70,13 @@ QUICK = replace(PROFILE, reconnect=ReconnectPolicy(first_delay_s=0.0, max_delay_
 
 
 class VpsHost(BridgeHost):
-    """A host that also publishes the market and the reads files."""
+    """A host that also publishes the market, the reads and the venue-symbols files."""
 
     def __init__(self) -> None:
         super().__init__()
         self.market = FakeDocument(MARKET_DATA_DOCUMENT_ROOT, full_market_data())
         self.reads = FakeDocument(HOST_READS_DOCUMENT_ROOT, full_host_reads())
+        self.symbols = FakeDocument(VENUE_SYMBOLS_DOCUMENT_ROOT, full_venue_symbols())
         #: The host's candle store; `None` until a test seeds one (the bridge then answers `no_candles`).
         self.candles: FakeCandles | None = None
         #: The host's bot-log files as the bridge reads them; `None` until a test gives one (`no_bot_log`).
@@ -84,7 +87,7 @@ class VpsHost(BridgeHost):
             self.bots,
             self.facts,
             self.door,
-            {"market": self.market, "reads": self.reads},
+            {"market": self.market, "reads": self.reads, "symbols": self.symbols},
             self.candles,
             self.bot_log,
         )

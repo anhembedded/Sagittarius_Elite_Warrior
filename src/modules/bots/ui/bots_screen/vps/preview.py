@@ -19,7 +19,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.typed_venue_dialo
     TypedVenueDialog,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.vps_backend import (
-    NO_NEW_BOT_HERE,
+    follow_host_line,
 )
 from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
     TradingVenue,
@@ -39,8 +39,8 @@ def _vps_view(line: HostLine) -> QWidget:
     widget = build_bots_preview()
     if not isinstance(widget, BotsView):
         raise TypeError("the Bots screen's preview builds a BotsView")
+    follow_host_line(widget)
     widget.show_host_line(lambda: line)
-    widget.model.set_new_bot_unavailable(NO_NEW_BOT_HERE)
     return widget
 
 

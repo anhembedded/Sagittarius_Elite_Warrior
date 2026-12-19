@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QWidget
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_line import HostLine
 from Sagittarius_Elite_Warrior.src.support.ui_kit.notice_bar import (
@@ -23,6 +23,9 @@ REFRESH_MS = 1000
 
 
 class HostLineBar(NoticeBar):
+    #: The line just drawn, so what depends on the host being reachable (New bot) follows the same words.
+    line_drawn = Signal(object)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(NoticeKind.INFORMATION, "barHostLine", parent=parent)
         self._provider: Callable[[], HostLine] | None = None
@@ -44,3 +47,4 @@ class HostLineBar(NoticeBar):
         line = self._provider()
         kind = NoticeKind.INFORMATION if line.ok else NoticeKind.WARNING
         self.show_notice(kind, line.text)
+        self.line_drawn.emit(line)

@@ -2,7 +2,7 @@
 
 @details The tab is the Bots screen's own classes (charter O4) on another backend, and the backend is these four things: the
 screen's dispatcher (queries answered from the host's published facts, commands carried to the host's own gate), a candle feed
-per venue (the host's candles, never the exchange's), the line above the tab, and the name of the host. The module defines the
+per venue (the host's candles, never the exchange's), the line above the tab, the symbols New bot may choose from, and the name of the host. The module defines the
 port and the shell implements it over the link (`shell/vps_tab/`), because only the shell may hold the transport.
 
 @par Extension cases
@@ -21,6 +21,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_log_chunk import (
     BotLogChunk,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_line import HostLine
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_symbol_catalog import (
+    IVenueSymbolCatalog,
+)
 from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
     TradingVenue,
 )
@@ -37,6 +40,10 @@ class IVpsTab(ABC):
     @abstractmethod
     def candle_feed(self, venue: TradingVenue) -> ICandleFeed:
         """`venue`'s candles, from the host."""
+
+    @abstractmethod
+    def symbols(self) -> IVenueSymbolCatalog:
+        """New bot's symbols by venue, as the host published them (`EPIC-047J`); never the exchange's."""
 
     @abstractmethod
     def host_line(self) -> HostLine:

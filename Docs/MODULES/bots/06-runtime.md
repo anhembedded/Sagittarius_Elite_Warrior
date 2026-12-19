@@ -723,6 +723,40 @@ The bot is named by its id when the question opened, so a selection that changes
 press while one waits is ignored. The request is never sent again by this flow; a reply that never came is `unknown` and the
 person reads the VPS tab before sending it again, because the host may have created the bot.
 
+### New bot in the VPS tab: the symbol list comes from the host (EPIC-047J)
+
+*Where does the picker's list come from in the VPS tab, how old can it be, and what is asked of the exchange?*
+
+```mermaid
+sequenceDiagram
+    participant Host as Host (static read, ROUTINE, once a day per enabled venue)
+    participant F as state/venue-symbols.json
+    participant B as Bridge
+    participant W as LinkHostWorld (desktop)
+    participant UI as New bot dialog (UI thread)
+    participant Pool as Pool thread
+    Host->>Host: provider.refresh() then listed_symbols() (the same exchangeInfo, one request)
+    Host->>F: write when a list changed, and at the 30 s heartbeat
+    B->>F: look every 0.5 s
+    B-->>W: snapshot and events of kind symbols
+    UI->>Pool: SymbolListReader.load(venue) on the first open of the picker
+    Pool->>W: RemoteSymbolCatalog.list_symbols(venue)
+    alt file live and the venue read
+        W-->>Pool: VenueSymbolList(symbols, read_at)
+        Pool-->>UI: queued answer; the dialog notes "Symbols as the host read them N h ago."
+    else link down, file missing or stale, venue not read
+        W-->>Pool: VenueSymbolsNotPublishedError (the host's words)
+        Pool-->>UI: failure bar with Retry; the dialog says it; no list
+    end
+```
+
+The exchange is asked once a day by the host, never by the desktop. A list is at most as old as the host's last static read
+(24 h by `STATIC_EVERY_S`, brought forward at most every `ASKED_STATIC_MIN_S` when a bot is asked for); a symbol listed in the
+last hours is missing until then, and the host re-reads a symbol's status at Start (`SymbolStatusGate`), so a stale list cannot
+start a bot on a delisted one. The picker's refresh button re-reads the host's last list; it asks no one anything. The first
+Connect read of a bot created here takes the path of `BUG-281` above (`refresh-facts` on the first read, again each tick only
+while the host reports it not read).
+
 ## Built: a backtest from the workbench (EPIC-040D)
 
 [`diagrams/06-backtest-run.puml`](diagrams/06-backtest-run.puml) — *what happens, in order, when the

@@ -15,6 +15,9 @@ from Sagittarius_Elite_Warrior.src.core.repo_root import data_root
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_host_exchange_reads import (
     IHostExchangeReads,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_host_venue_symbols import (
+    IHostVenueSymbols,
+)
 from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.events.market_tick_event import (
     MarketTickEvent,
 )
@@ -40,6 +43,7 @@ from Sagittarius_Elite_Warrior.src.modules.operations.composition.bot_log_host i
 from Sagittarius_Elite_Warrior.src.modules.operations.composition.wire_roots import (
     HOST_READS_DOCUMENT_ROOT,
     MARKET_DATA_DOCUMENT_ROOT,
+    VENUE_SYMBOLS_DOCUMENT_ROOT,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.bot_log import (
     BOT_LOG_DIRECTORY,
@@ -61,6 +65,12 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.market_data_docu
     MARKET_HEARTBEAT_SECONDS,
     MARKET_POLL_SECONDS,
     MarketDataDocument,
+)
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.venue_symbols_document import (
+    VENUE_SYMBOLS_FILE_NAME,
+    VENUE_SYMBOLS_HEARTBEAT_SECONDS,
+    VENUE_SYMBOLS_POLL_SECONDS,
+    VenueSymbolsDocument,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.vps_feed_settings import (
     VpsFeedSettings,
@@ -137,6 +147,24 @@ class VpsFeedHost:
                     os.getpid(),
                     first_revision_after(None, clock.now()),
                     HOST_READS_HEARTBEAT_SECONDS,
+                ),
+            )
+            self._write(
+                scheduler,
+                "venue-symbols",
+                VENUE_SYMBOLS_POLL_SECONDS,
+                DocumentPublisher(
+                    container.resolve(IHostVenueSymbols).read,
+                    VenueSymbolsDocument,
+                    WireDocumentSink(
+                        data_root() / "state" / VENUE_SYMBOLS_FILE_NAME,
+                        codec,
+                        VENUE_SYMBOLS_DOCUMENT_ROOT,
+                    ),
+                    clock,
+                    os.getpid(),
+                    first_revision_after(None, clock.now()),
+                    VENUE_SYMBOLS_HEARTBEAT_SECONDS,
                 ),
             )
             self._refreshing = container.resolve(FactsRefreshing)

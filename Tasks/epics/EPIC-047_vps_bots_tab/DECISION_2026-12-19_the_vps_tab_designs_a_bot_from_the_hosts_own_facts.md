@@ -23,7 +23,7 @@
 ## 2. Decisions
 | # | Decision | Status | Decided by | Consequence |
 | :-- | :--- | :--- | :--- | :--- |
-| D1 | **The VPS Bots tab creates and edits a bot itself:** `New bot…`, `Save bot` and `Save and start` work in the VPS tab, and the bot is created on the host through the host's own gate. The sentence of D6 that sends designing to the Bots tab no longer holds. | Accepted | 🟢 User decision (quoted in §1) | Two children: [EPIC-047I](incomplete/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md) (design) and [EPIC-047J](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) (execution). Add to VPS host… from the Bots tab is not removed by this record. |
+| D1 | **The VPS Bots tab creates and edits a bot itself:** `New bot…`, `Save bot` and `Save and start` work in the VPS tab, and the bot is created on the host through the host's own gate. The sentence of D6 that sends designing to the Bots tab no longer holds. | Accepted | 🟢 User decision (quoted in §1) | Two children: [EPIC-047I](completed/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md) (design) and [EPIC-047J](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) (execution). Add to VPS host… from the Bots tab is not removed by this record. |
 | D2 | **The rule of 2026-10-27 D1 is unchanged:** the VPS tab opens no connection to Binance, signed or public. A bot designed in the VPS tab reads only what the host publishes; offline it is read-only and never falls back to Binance (D5 of that record). The import guard (baseline 0) and the zero-call test keep holding. | Accepted | ✅ the owner's earlier rule, restated; no change | The delivery task must add what the host does not yet publish for the editor, on the host side, under the weight ceiling of D4 of that record. |
 | D3 | **The work is recorded and queued, not started.** No code is written now. The owner starts EPIC-047I when they choose. | Accepted | 🟢 User decision (quoted in §1) | EPIC-047I and EPIC-047J are created as 🔵 Planned, not started. |
 
@@ -44,6 +44,6 @@
 ## 5. Implementation evidence
 | Decision | Delivery task | State | Evidence |
 | :--- | :--- | :--- | :--- |
-| D1 | [EPIC-047I](incomplete/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md), then [EPIC-047J](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) | Not started | Not yet verified |
+| D1 | [EPIC-047I](completed/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md), then [EPIC-047J](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) | Not started | Not yet verified |
 | D2 | EPIC-047J (the guard and the zero-call test must still pass) | Not started | Not yet verified |
 | D3 | this record | In place | the task file and the epic's README row |

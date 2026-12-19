@@ -68,6 +68,12 @@ class IBotReadRefresh(ABC):
         """Every stored bot on an enabled venue, in bot-id order. Reads the bot store; asks the exchange nothing."""
 
     @abstractmethod
+    def venues(self) -> tuple[TradingVenue, ...]:
+        """The enabled venues, in configuration order, whether or not a bot is on them (`EPIC-047J`): the
+        venue's static read is scheduled for each, so the list of its symbols exists before its first bot.
+        Asks the exchange nothing."""
+
+    @abstractmethod
     def refresh(self, bot_id: str, scope: RefreshScope) -> RefreshOutcome:
         """Read `scope` for the bot, at ROUTINE priority. Never raises."""
 

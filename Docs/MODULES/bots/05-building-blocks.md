@@ -269,9 +269,12 @@ screen is copied or subclassed (`tests/unit/architecture/test_the_vps_tab_is_the
 - `bots/contracts/i_vps_tab.py` → `IVpsTab` is the port the shell fills: the screen's dispatcher over the link, a candle
   feed per venue, the line above the tab (`host_line.py` → `HostLine`) and `opened()`, called when the tab is first shown.
   It is on the UI-doors allowlist (`architecture-rule.md` §3.1).
-- What the tab turns off, with its reason, never hidden: New bot (`bots_view_model.py` → `new_bot_unavailable`; its symbol
-  list is the exchange's) and the Backtest tab (`backtest_workbenches.py` → `WorkbenchUnavailableError`; it replays
-  candles from Binance). `host_line_bar.py` → `HostLineBar` shows the honest line, asking again every second.
+- What the tab turns off, with its reason, never hidden: the Backtest tab (`backtest_workbenches.py` →
+  `WorkbenchUnavailableError`; it replays candles from Binance), and New bot while the host is not reachable
+  (`vps_backend.py` → `new_bot_unavailable_for`, `follow_host_line`: the reason is the host line's own words,
+  `bots_view_model.py` → `new_bot_unavailable`). `host_line_bar.py` → `HostLineBar` shows the honest line, asking again every
+  second, and says each line it draws (`line_drawn`) so New bot follows it. New bot itself works while the host is connected:
+  see "Built: New bot in the VPS tab" below.
 - The real-money question is typed: `typed_venue_consent.py` → `TypedVenueConsent` asks every time for a mainnet venue,
   with `typed_venue_dialog.py` → `TypedVenueDialog`; a testnet is never asked and nothing is remembered.
 - Commands: `vps_command_ids.py` → `vps_commands` contributes the Bots commands under the `bots.vps` prefix and
@@ -335,8 +338,8 @@ backend chooses it (`BotsBackend.strategies`).
 ## Built: Add to VPS, a bot designed here sent to the host as a DRAFT (EPIC-047E PR 3c)
 
 Charter Scenario 2: the bot is designed and backtested in the Bots tab, then created on the VPS with no file copied by hand. It
-is a command of the Bots tab, not of the VPS tab (decision D6: the VPS tab reads no symbol list), so it reaches the link through
-a port of its own.
+is a command of the Bots tab, not of the VPS tab (it sends a bot designed where the exchange is read; the VPS tab designs its
+own bots since `EPIC-047J`, below), so it reaches the link through a port of its own.
 
 - `bots/application/use_cases/add_bot_to_vps/` → `AddBotToVpsCommand`, `AddBotToVpsCommandHandler`, `AddedToVps`,
   `NotAddedToVps`: the handler reads the bot with `ExportBotPlanQuery` (the same definition Export plan… writes), builds a
@@ -545,6 +548,39 @@ the constants in [`10-quality.md`](10-quality.md).
   (`operations/application/bot_host_command_executor.py`, `HostControlAction.ACKNOWLEDGE_LOSS_CAP`).
 - **The alert.** `alerting` turns `AccountLossCapTrippedEvent` into `AlertKind.ACCOUNT_LOSS_CAP_TRIPPED`
   (`alerting/application/sources/account_alert_source.py` → `AccountAlertSource.on_account_loss_cap_tripped`).
+
+## Built: New bot in the VPS tab, symbols from the host (EPIC-047J)
+
+The VPS tab creates a bot itself: `New bot…` opens the Bots tab's own `NewBotDialog`, and the bot is created on the host as a
+DRAFT through the host's own gate (`remote_requests.py` → `_add`, the host's `add`). The one source it lacked was the venue's
+symbol list, which the desktop may not read from Binance in this tab (decision records of 2026-10-27, D1, and of 2026-12-19,
+"the VPS tab lists the host's symbols", D1 to D4).
+
+- **One rule for "tradeable".** `support/binance_gateway/contracts/tradeable_listing.py` → `is_tradeable_listing`,
+  `tradeable_symbols`: status `TRADING` and, when the entry has a contract type, `PERPETUAL`. The Bots tab's list
+  (`market_data/adapters/binance/client.py` → `PythonBinanceClient.get_available_symbols`) and the host's both apply it.
+- **The host reads it once a day.** `trading/contracts/i_market_metadata_provider.py` → `IMarketMetadataProvider.listed_symbols`
+  returns the tradeable symbols of the catalog `refresh()` just parsed (`FuturesMetadataProvider`, `SpotMetadataProvider`), at
+  no extra request. `bots/application/services/host_reads/exchange_bot_read_refresh.py` → `ExchangeBotReadRefresh.refresh_static`
+  records it as a `VenueSymbolsRead` (`bots/contracts/venue_symbols_read.py`, held by `adapters/latest_venue_symbols.py` →
+  `LatestVenueSymbols`, read through `IHostVenueSymbols`). The static read is scheduled for **every enabled venue**, bots or not
+  (`operations/application/vps_facts_refresher.py` → `_sync`; `bots/contracts/i_bot_read_refresh.py` → `IBotReadRefresh.venues`), so the first bot on a venue has its list.
+- **One file, keyed by venue.** `operations/contracts/venue_symbols_document.py` → `VenueSymbolsDocument`, written to
+  `state/venue-symbols.json` by a third `DocumentPublisher` (`operations/composition/vps_feed_host.py` → `VpsFeedHost.begin`,
+  worker `venue-symbols`), wire name `sew.venue-symbols-document/1`. The bridge serves it as the kind `symbols`
+  (`operations/link.py` → `bridge_documents`); `shell/vps_link/link_host_world.py` → `LinkHostWorld` puts it in
+  `HostWorld.venue_symbols` with the file's liveness (`symbols_file`).
+- **A port by venue.** `bots/contracts/i_venue_symbol_catalog.py` → `IVenueSymbolCatalog`, `VenueSymbolList` (the symbols and
+  when the host read them). `ui/bots_screen/new_bot_symbols.py` → `NewBotSymbols` reads it, one list per venue, off the UI
+  thread (`SymbolListReader`), and `listed_note` says the list's age; `new_bot_dialog.py` → `NewBotDialog` shows it under the
+  Symbol row and drops a chosen symbol the new venue does not list. The Bots tab binds
+  `adapters/bots_venue_symbol_catalog.py` → `BotsVenueSymbolCatalog` (over `ISymbolCatalog`, behaviour unchanged); the VPS tab
+  gets `adapters/remote_host/remote_symbol_catalog.py` → `RemoteSymbolCatalog` through `IVpsTab.symbols`
+  (`vps_backend.py` → `vps_dependencies`). It reads the desktop's picture of the host: no exchange, no fallback; a file never
+  written, a host gone quiet, a link down or a venue not read yet is `VenueSymbolsNotPublishedError`, told in words by the
+  picker's failure path, never an empty list.
+- **The picker is untouched** (`support/ui_kit/symbol_picker/`): the symbol is chosen in it, never typed (`BUG-155`).
+  A mainnet Start of the new bot still asks for the venue's name (`TypedVenueConsent`) and the host judges it.
 
 ## Planned
 

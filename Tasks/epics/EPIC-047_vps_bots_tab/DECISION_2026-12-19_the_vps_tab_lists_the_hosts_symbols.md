@@ -2,9 +2,9 @@
 
 **Epic:** [EPIC-047](README.md)
 **Date:** 2026-12-19
-**Status:** Proposed — waits for the owner: D1 adds a host file and a read on the owner's real-money host (ONBOARDING §7, "Settle an owner decision"); D2 to D4 are defaults the owner may veto, each with its Constitution check (§2a). Nothing here is Accepted.
-**Decided by:** Pending — the owner.
-**Supersedes / superseded by (optional):** Completes the open half of D6 of [the 2026-10-27 record](DECISION_2026-10-27_a_vps_bot_reaches_binance_only_through_the_vps.md) ("editing a plan's symbol … needs the host's published symbol list") that [the 2026-12-19 record](DECISION_2026-12-19_the_vps_tab_designs_a_bot_from_the_hosts_own_facts.md) D1 reopened. Designed by [EPIC-047I](incomplete/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md).
+**Status:** Accepted 2026-12-19 — D1 by the owner (OPT-A2, 24 h bound); D2 to D4 stand as defaults, none vetoed. Nothing is implemented yet: delivery is [EPIC-047J](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) (§5).
+**Decided by:** the owner, relayed by the coordinating session after the owner saw the options table, the recommendation and D2 to D4 with their right to veto. Owner's words, once: *"Chọn A2, trễ 24h"* ("Choose A2, 24 h delay"). The relay is the coordinator's; the owner's own message is not in this repository.
+**Supersedes / superseded by (optional):** Completes the open half of D6 of [the 2026-10-27 record](DECISION_2026-10-27_a_vps_bot_reaches_binance_only_through_the_vps.md) ("editing a plan's symbol … needs the host's published symbol list") that [the 2026-12-19 record](DECISION_2026-12-19_the_vps_tab_designs_a_bot_from_the_hosts_own_facts.md) D1 reopened. Designed by [EPIC-047I](completed/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md).
 
 | Label | Meaning |
 | :--- | :--- |
@@ -34,10 +34,10 @@
 
 | # | Decision | Status | Decided by | Consequence |
 | :-- | :--- | :--- | :--- | :--- |
-| D1 | **The host publishes each enabled venue's tradeable symbols as a file of its own; the tab's picker reads it** (OPT-A, form A2: `state/venue-symbols.json`, written atomically and owner-only with the facts header, a revision and a heartbeat, only when the list changes and at the heartbeat). The host's daily static read supplies it (no extra call); the read is scheduled for **every enabled venue**, not only venues with an exposed bot. **The file is keyed by venue** (four venues; a testnet lists other symbols than mainnet), so `NewBotSymbols` reads a per-venue port instead of the per-market `ISymbolCatalog` (it already receives the venue in `use_venue`): the Bots tab's implementation maps the venue to its market and calls `ISymbolCatalog` as today; the VPS tab's `RemoteSymbolCatalog` reads the host's world. `NewBotDialog` and `SymbolPickerOverlay` are reused untouched. | 🔵 Proposed | Pending — the owner (adds a host file and a read on the real-money host) | The tab creates a bot with the Bots tab's own dialog and the host's own gate. Extra REST ≈ 0 on a venue that already has a bot (the daily read exists); ≤ 1 read per enabled venue per day otherwise (1 weight Futures, 20 Spot). Freshness ≤ 24 h. About 17 `src/` files, ≈ estimate (task §4.1). |
-| D2 | (A default of D1's delivery: it holds with or without D1.) **Version one keeps `Save and start` and rename refused in the tab**, each with its sentence (`NOT_CARRIED_START_EDITS`, `NOT_CARRIED_RENAME`). A new bot's name is chosen in `NewBotDialog` and travels in `add`; a start follows a save. What the host's door would need to lift them is in the task file §4.1 (PRB-3). | 🔵 Proposed (a default) | 🤖 Default, owner may veto | No change to the codec, the audit or the gate; the cost is one extra click (Save, then Start). |
-| D3 | (Holds only if D1 is accepted: a veto of D1 voids D3 and D4.) **The list is the desktop's rule, applied once on the host:** status `TRADING` and, on Futures, `PERPETUAL`, so the Bots tab and the VPS tab offer the same symbols. The rule lives in one function the host's projection and `get_available_symbols` share (P3), not a copy. | 🔵 Proposed (a default) | 🤖 Default, owner may veto | Costs one parser change (the contract type kept) and its test; avoids two tabs listing different symbols for one venue. |
-| D4 | **The picker's refresh button in the VPS tab re-reads the host's last list (`force_refresh` is ignored); it does not ask the host to read Binance.** A missing or stale file shows words with the file's age, never an empty picker. There is no per-venue refresh verb and D1's bound (24 h) is stated in the picker's footer with the file's age. | 🔵 Proposed (a default) | 🤖 Default, owner may veto | No new host verb or weight. A symbol listed in the last hours is missing until the next daily read; the host's Start re-reads the symbol's status anyway (`symbol_status_gate.py` → `SymbolStatusGate`), so a stale list cannot start a bot on a delisted symbol. |
+| D1 | **The host publishes each enabled venue's tradeable symbols as a file of its own; the tab's picker reads it** (OPT-A, form A2: `state/venue-symbols.json`, written atomically and owner-only with the facts header, a revision and a heartbeat, only when the list changes and at the heartbeat). The host's daily static read supplies it (no extra call); the read is scheduled for **every enabled venue**, not only venues with an exposed bot. **The file is keyed by venue** (four venues; a testnet lists other symbols than mainnet), so `NewBotSymbols` reads a per-venue port instead of the per-market `ISymbolCatalog` (it already receives the venue in `use_venue`): the Bots tab's implementation maps the venue to its market and calls `ISymbolCatalog` as today; the VPS tab's `RemoteSymbolCatalog` reads the host's world. `NewBotDialog` and `SymbolPickerOverlay` are reused untouched. | Accepted | 🟢 User decision ("Chọn A2, trễ 24h" = choose A2, accept the 24 h bound) | The tab creates a bot with the Bots tab's own dialog and the host's own gate. Extra REST ≈ 0 on a venue that already has a bot (the daily read exists); ≤ 1 read per enabled venue per day otherwise (1 weight Futures, 20 Spot). Freshness ≤ 24 h. About 17 `src/` files, ≈ estimate (task §4.1). |
+| D2 | **Version one keeps `Save and start` and rename refused in the tab**, each with its sentence (`NOT_CARRIED_START_EDITS`, `NOT_CARRIED_RENAME`). A new bot's name is chosen in `NewBotDialog` and travels in `add`; a start follows a save. What the host's door would need to lift them is in the task file §4.1 (PRB-3). | Accepted (a default, not vetoed) | 🤖 Default, owner may veto | No change to the codec, the audit or the gate; the cost is one extra click (Save, then Start). |
+| D3 | **The list is the desktop's rule, applied once on the host:** status `TRADING` and, on Futures, `PERPETUAL`, so the Bots tab and the VPS tab offer the same symbols. The rule lives in one function the host's projection and `get_available_symbols` share (P3), not a copy. | Accepted (a default, not vetoed; holds with D1) | 🤖 Default, owner may veto | Costs one shared function (the contract type kept) and its test; avoids two tabs listing different symbols for one venue. |
+| D4 | **The picker's refresh button in the VPS tab re-reads the host's last list (`force_refresh` is ignored); it does not ask the host to read Binance.** A missing or stale file shows words with the file's age, never an empty picker. There is no per-venue refresh verb in version one (the owner accepted the 24 h bound, O2); the age is stated in a note of New bot's own dialog under the Symbol row, the shared picker (used by three screens) staying untouched. | Accepted (a default, not vetoed; holds with D1) | 🤖 Default, owner may veto | No new host verb or weight. A symbol listed in the last hours is missing until the next daily read; the host's Start re-reads the symbol's status anyway (`symbol_status_gate.py` → `SymbolStatusGate`), so a stale list cannot start a bot on a delisted symbol. |
 
 ### 2a. Constitution check (D2 to D4, the defaults)
 
@@ -58,7 +58,7 @@
 
 ## 3. Alternatives considered
 
-Scored in the task's [§4.1](incomplete/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md). In short:
+Scored in the task's [§4.1](completed/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md). In short:
 
 | Option | Idea | Verdict |
 | :--- | :--- | :--- |
@@ -69,16 +69,18 @@ Scored in the task's [§4.1](incomplete/EPIC-047I_a_bot_is_designed_in_the_vps_t
 
 ## 4. Open questions
 
-| # | Question | Blocks | Asked on |
-| :-- | :--- | :--- | :--- |
-| O1 | **Owner: may the host publish the venue's symbol list in a file of its own (D1), and are D2 to D4 acceptable?** Current state: the tab cannot offer New bot because the host publishes no list, though it downloads the list daily. Why now: the owner asked for the tab to create bots (2026-12-19). Options and trade-offs: **A2** (recommended): a file of its own, ≈ 17 files, no new Binance traffic on a venue with a bot, one daily read per enabled venue otherwise, up to 24 h stale; **A1**: a field in `host-reads.json`, ≈ 14 files, but a larger file rewritten on every five-second change; **B**: the desktop's stored list, ≈ 4 files, age unknown and a Binance read when it is empty, so it breaks the owner's rule; **C**: keep Add to VPS, 1 file, does not meet the owner's goal. Recommendation: A2. | EPIC-047J | 2026-12-19 |
-| O2 | Is a 24 h bound for a newly listed symbol acceptable (D4), or does the owner want a venue-level refresh verb in version one? | 047J scope | 2026-12-19 |
+| # | Question | Blocks | Asked on | Answer |
+| :-- | :--- | :--- | :--- | :--- |
+| O1 | **Owner: may the host publish the venue's symbol list in a file of its own (D1), and are D2 to D4 acceptable?** Current state: the tab cannot offer New bot because the host publishes no list, though it downloads the list daily. Why now: the owner asked for the tab to create bots (2026-12-19). Options and trade-offs: **A2** (recommended): a file of its own, ≈ 17 files, no new Binance traffic on a venue with a bot, one daily read per enabled venue otherwise, up to 24 h stale; **A1**: a field in `host-reads.json`, ≈ 14 files, but a larger file rewritten on every five-second change; **B**: the desktop's stored list, ≈ 4 files, age unknown and a Binance read when it is empty, so it breaks the owner's rule; **C**: keep Add to VPS, 1 file, does not meet the owner's goal. Recommendation: A2. | EPIC-047J | 2026-12-19 | **Answered 2026-12-19:** A2; D2 to D4 not vetoed (*"Chọn A2, trễ 24h"*) |
+| O2 | Is a 24 h bound for a newly listed symbol acceptable (D4), or does the owner want a venue-level refresh verb in version one? | 047J scope | 2026-12-19 | **Answered 2026-12-19:** the 24 h bound is accepted ("trễ 24h"); no venue-level refresh verb in version one |
 
 ## 5. Implementation evidence
 
+Implemented on a local branch on 2026-12-19, not pushed and not merged (it waits for the PR of this record to merge); the full gate on GitHub and the owner's real-host step are pending. Delivery: [EPIC-047J](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md).
+
 | Decision | Delivery task | State | Evidence |
 | :--- | :--- | :--- | :--- |
-| D1 | [EPIC-047J](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) | Not started — awaiting the owner | Not yet verified |
-| D2 | 047J | Not started | The refusals exist at `b87f2b3` (`remote_requests.py` → `NOT_CARRIED_START_EDITS`, `NOT_CARRIED_RENAME`); not yet verified for a tab-created bot |
-| D3 | 047J | Not started | Not yet verified |
-| D4 | 047J | Not started | Not yet verified |
+| D1 | 047J | Implemented locally, not merged | 047J §6: the picker lists the host's published list, Create sends `add`, no connection to the outside (641 focused tests, five mutations); the real host is acceptance 7, not run |
+| D2 | 047J | Implemented locally, not merged (nothing changed: the refusals stand) | The refusals exist at `b87f2b3` (`remote_requests.py` → `NOT_CARRIED_START_EDITS`, `NOT_CARRIED_RENAME`); not yet verified for a tab-created bot (047J acceptance 5) |
+| D3 | 047J | Implemented locally, not merged | `tradeable_listing.py` is the one rule for both lists (047J §6, acceptance 4) |
+| D4 | 047J | Implemented locally, not merged | the picker's source ignores any refresh and never falls back; words, not an empty list; the age note (047J §6, acceptance 2) |

@@ -20,6 +20,7 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from binance.client import Client
 from Sagittarius_Elite_Warrior.src.infrastructure.persistence.symbol_order_metadata_cache import (
     InMemorySymbolOrderMetadataCache,
@@ -29,6 +30,9 @@ from Sagittarius_Elite_Warrior.src.modules.trading.adapters.binance.spot.spot_me
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.adapters.binance.spot.spot_session_factory import (
     SpotSessionFactory,
+)
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.symbol_rules_unavailable_error import (
+    SymbolRulesUnavailableError,
 )
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tests" / "sanity"))
@@ -73,3 +77,24 @@ def test_a_cache_hit_issues_no_second_request():
     # The fake server is now stopped (context manager exited) — a second
     # `create_metadata_client()` call would fail to connect.
     assert provider.get_or_fetch("BTCUSDT") is not None
+
+
+def test_the_listed_symbols_are_the_catalog_the_refresh_read_and_not_a_guess():
+    """`EPIC-047J` — what the host publishes for the VPS tab's picker is the answer of the one
+    `exchangeInfo` request `refresh()` makes: sorted, upper case, and an unread list is an error."""
+    with (
+        run_binance_fake_server() as urls,
+        patch.object(Client, "API_TESTNET_URL", urls.spot),
+        patch.object(Client, "FUTURES_TESTNET_URL", urls.futures),
+    ):
+        provider = SpotMetadataProvider(
+            SpotSessionFactory(), InMemorySymbolOrderMetadataCache()
+        )
+        with pytest.raises(SymbolRulesUnavailableError):
+            provider.listed_symbols()
+
+        provider.refresh()
+        listed = provider.listed_symbols()
+
+    assert {"BTCUSDT", "ETHUSDT"} <= set(listed)
+    assert list(listed) == sorted(set(listed))
