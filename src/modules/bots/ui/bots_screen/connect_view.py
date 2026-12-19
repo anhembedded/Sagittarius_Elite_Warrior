@@ -112,8 +112,15 @@ def connected_view(snapshot: VenueAccountSnapshot) -> ConnectView:
         snapshot.source.venue_title,
         CONNECTED,
         f"{available} {snapshot.quote_asset} {_what_available(snapshot)} · "
-        f"{_key_words(snapshot)}",
+        f"{_key_words(snapshot)} · {_read_words(snapshot)}",
     )
+
+
+def _read_words(snapshot: VenueAccountSnapshot) -> str:
+    """When the account was read, written as a table's time cell is (the display zone). A time, not an age:
+    the line is drawn once and an age would go stale on screen, a time never lies (`domain-truth-rule.md`,
+    truthful UI; on a VPS tab `read_at` is the host's own read, not the moment the file was fetched)."""
+    return f"read {write_value(ColumnKind.TIMESTAMP, snapshot.read_at)}"
 
 
 def _what_available(snapshot: VenueAccountSnapshot) -> str:
