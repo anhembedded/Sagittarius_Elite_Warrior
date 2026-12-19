@@ -122,7 +122,7 @@ D4's ceiling is 3 % of the venue's minute: 72 on Futures (2 400), 180 on Spot (6
 | E4 | The account is read once per account source, **as a venue job like the static read** (`ReadKind.ACCOUNT`, venue-scoped, due on its own cadence), published as an `AccountRead` beside the planner reads, and the tab's Connect line takes its balance and key flag from it: a draft's line then follows the exchange (PRB-1, PRB-5, PRB-6) — [BOT-241](../../completed/BOT-241_the_account_is_read_once_per_venue_on_its_own_cadence_and_published.md) — **done** | L | E2 |
 | E5 | The symbol part and the planner's inputs are read once per venue and symbol; the fee is held per D4 (PRB-3) | M | E2, E3 |
 | E6 | "Refresh from host" in the Bots menu sends `refresh-facts` for the account part (PRO-020); a test pins that the exit guard's reading and the refresh's are two instances | M | E4 |
-| E7 | The per-bot facts read takes the account part (ping, time, account, positions, equity tickers) from the shared reading E4 keeps, and lists `BoundedAgeReading` in `capabilities.md` (PRB-2); lowers the Spot and Futures facts ceilings of E2's test | M | E4 |
+| E7 | **Done**, [BOT-242](../../completed/BOT-242_the_host_facts_share_a_venues_account_between_its_bots.md): the per-bot facts read takes the account part (ping, time, account, positions, equity tickers) from the shared reading E4 keeps, (PRB-2); listing `BoundedAgeReading` in `capabilities.md` is **deferred**: the catalogue scans `src/support`, `src/core` and `src/shell` only, so it needs a shared home first; lowers the Spot and Futures facts ceilings of E2's test | M | E4 |
 
 ## 8. Open questions
 | # | Question | Blocks | Asked on |

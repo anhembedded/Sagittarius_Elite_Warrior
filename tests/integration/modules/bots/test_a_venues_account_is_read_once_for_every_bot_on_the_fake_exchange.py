@@ -14,10 +14,14 @@ from pathlib import Path
 import pytest
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_read_refresh import (
     IBotReadRefresh,
+    RefreshScope,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_store import StoredBot
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_latest_exchange_reads import (
     ILatestExchangeReads,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_facts import (
+    IVenueFacts,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.bot import (
     Bot,
@@ -123,3 +127,31 @@ def test_the_read_is_refused_inside_an_exit_guards_scope_and_sends_nothing(
         assert outcome.read_at is None
         assert outcome.problem == "a refresh is made at routine priority only"
         assert meter.since(mark) == ()
+
+
+@VENUES
+def test_start_and_resume_read_the_account_each_time_while_the_host_refresh_shares_it(
+    both_venues: FakeExchange, venue: TradingVenue
+) -> None:
+    """The fence of `BOT-242`: the facts of Start and Resume are the container's own and never come from the shared reading."""
+    meter = both_venues.urls.weights
+    with booted_two_venues(both_venues) as app:
+        _store_drafts(app, venue, 3)
+        container = app.engine.context.container
+        bots = [item.bot for item in app.store.load_all().bots]
+        facts, refresh = (
+            container.resolve(IVenueFacts),
+            container.resolve(IBotReadRefresh),
+        )
+
+        mark = meter.mark()
+        for bot in bots:
+            facts.read(bot)
+        started = _account_requests(meter.since(mark))
+        mark = meter.mark()
+        for bot in bots:
+            refresh.refresh(bot.bot_id.value, RefreshScope.FACTS)
+        refreshed = _account_requests(meter.since(mark))
+
+        assert started == len(bots), "Start's readers ask the exchange for each bot"
+        assert refreshed <= 1, "the host's refresh shares one reading of the account"

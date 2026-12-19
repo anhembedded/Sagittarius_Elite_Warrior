@@ -26,6 +26,16 @@ from Sagittarius_Elite_Warrior.src.modules.bots.adapters.trading_host_held_facts
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.exchange_bot_read_refresh import (
     ExchangeBotReadRefresh,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.shared_account_snapshot import (
+    SHARED_ACCOUNT_MAX_AGE_S,
+    SharedAccountPorts,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.venue.exchange_facts_reader import (
+    ExchangeFactsReader,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.venue.futures_facts_reader import (
+    FuturesFactsReader,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.venue.venue_facts_by_profile import (
     VenueFactsByProfile,
 )
@@ -51,6 +61,15 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_latest_venue_reads i
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_latest_venue_symbols import (
     ILatestVenueSymbols,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_monotonic_clock import (
+    IMonotonicClock,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_profiles import (
+    IVenueProfiles,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.venue_profile import (
+    ExposureKind,
 )
 from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.i_market_data_sources import (
     IMarketDataSources,
@@ -102,11 +121,29 @@ def _build_host_held_facts(container: IContainer) -> IHostHeldFacts:
     )
 
 
+def _build_host_facts(container: IContainer) -> VenueFactsByProfile:
+    """`BOT-242`: the facts readers of the host's refresh, over ports that share a venue's account while it is fresh.
+    The readers of Start and Resume are the container's own and read through the venue's ports unshared."""
+    ports = SharedAccountPorts(
+        container.resolve(IVenueTradingPorts),
+        container.resolve(IMonotonicClock),
+        SHARED_ACCOUNT_MAX_AGE_S,
+    )
+    clock = container.resolve(IBotClock)
+    return VenueFactsByProfile(
+        container.resolve(IVenueProfiles),
+        {
+            ExposureKind.INVENTORY: ExchangeFactsReader(ports, clock),
+            ExposureKind.POSITION: FuturesFactsReader(ports, clock),
+        },
+    )
+
+
 def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
     """The refresh reads beneath `RecordedVenueFacts` and records only a read that happened."""
     return ExchangeBotReadRefresh(
         container.resolve(IBotStore),
-        container.resolve(VenueFactsByProfile),
+        _build_host_facts(container),
         container.resolve(ICommandDispatcher),
         container.resolve(IVenueContexts),
         container.resolve(IBotClock),

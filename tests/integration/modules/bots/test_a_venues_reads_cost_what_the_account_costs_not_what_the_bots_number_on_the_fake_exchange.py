@@ -3,7 +3,7 @@
 @details The decision record measured that a facts read costs the weight of its account, positions and symbol
 again for every bot (+20 on Futures), the planner's inputs +25 (the fee is 20 of it), and the fills nothing
 (the history cache shares them). This test pins that cost, per venue and read scope, for five bots on one symbol
-after a warm-up read, as a **ceiling that only falls**: `E4` (the account read once per account) and `E5` (the
+after a warm-up read, as a figure that **only falls**: `==` and not `<=`, so a child that lowers a cost must lower the figure in the same pull request (otherwise the room it leaves lets the cost climb back unseen). `E7` (the account shared by a venue's bots, facts 100 to 40 on Futures, 560 to 430 on Spot) and `E5` (the
 symbol's reads once per symbol) each lower the figures they change, in the same pull request, and a read that
 starts costing more per bot than it did fails here (P8). The weights are the fake's, which charges what Binance
 documents (`tests/sanity/fake_exchange/request_weight.py`); the Spot figures are the documented ones, not a
@@ -49,10 +49,10 @@ BOTS = 5
 #: What a round of reading the scope for `BOTS` bots on one symbol weighs today, after a warm-up. Only falls (Spot facts: ping, time, account 20, two
 #: equity tickers, open orders 6 and the earlier-runs history read, `allOrders` and `myTrades` twice each, 80 of the 112 a bot).
 CEILING: dict[tuple[TradingVenue, RefreshScope], int] = {
-    (FUTURES, RefreshScope.FACTS): 100,
+    (FUTURES, RefreshScope.FACTS): 40,
     (FUTURES, RefreshScope.PLANNER): 125,
     (FUTURES, RefreshScope.FILLS): 0,
-    (SPOT, RefreshScope.FACTS): 560,
+    (SPOT, RefreshScope.FACTS): 430,
     (SPOT, RefreshScope.PLANNER): 140,
     (SPOT, RefreshScope.FILLS): 0,
 }
@@ -75,7 +75,7 @@ def report(request: pytest.FixtureRequest) -> Callable[[str], None]:
     (RefreshScope.FACTS, RefreshScope.PLANNER, RefreshScope.FILLS),
     ids=("facts", "planner", "fills"),
 )
-def test_five_bots_on_one_symbol_cost_no_more_than_the_pinned_weight(
+def test_five_bots_on_one_symbol_cost_exactly_the_pinned_weight(
     both_venues: FakeExchange,
     venue: TradingVenue,
     scope: RefreshScope,
@@ -109,8 +109,8 @@ def test_five_bots_on_one_symbol_cost_no_more_than_the_pinned_weight(
             f"BOT-240 {venue.value} {scope.value}: {BOTS} bots weigh {spent} {dict(paths)}"
         )
         assert all(outcome.read_at is not None for outcome in outcomes)
-        assert spent <= CEILING[(venue, scope)], (
-            f"{BOTS} bots read {scope.value} on {venue.value} for {spent}, over the pinned "
+        assert spent == CEILING[(venue, scope)], (
+            f"{BOTS} bots read {scope.value} on {venue.value} for {spent}, different from the pinned "
             f"{CEILING[(venue, scope)]}: a read grew per bot, or a child lowered its cost and "
             "must lower this figure with it"
         )
