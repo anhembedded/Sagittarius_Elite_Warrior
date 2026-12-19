@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -90,3 +90,30 @@ class State:
     known: dict[str, RefreshTarget] = field(default_factory=dict)
     pending: list[str] = field(default_factory=list)
     last_read: dict[str, Read] = field(default_factory=dict)
+
+
+class VenueDues:
+    """When each venue's account is next read (`BOT-241`): once per venue, whatever bots are on it and in whatever state."""
+
+    def __init__(self) -> None:
+        self._due: dict[TradingVenue, float] = {}
+
+    def track(self, targets: Iterable[RefreshTarget], first_s: float) -> None:
+        """Keep the venues that have a bot, each with its due time or `first_s`, and forget the rest."""
+        venues = {target.venue for target in targets}
+        self._due = {venue: self._due.get(venue, first_s) for venue in venues}
+
+    def next_due(
+        self, now: float, is_free: Callable[[TradingVenue], bool]
+    ) -> TradingVenue | None:
+        """The venue most overdue whose weight allows a read now."""
+        for venue, due in sorted(self._due.items(), key=lambda item: item[1]):
+            if due <= now and is_free(venue):
+                return venue
+        return None
+
+    def done(self, venue: TradingVenue, next_s: float) -> None:
+        self._due[venue] = next_s
+
+    def times(self) -> list[float]:
+        return list(self._due.values())

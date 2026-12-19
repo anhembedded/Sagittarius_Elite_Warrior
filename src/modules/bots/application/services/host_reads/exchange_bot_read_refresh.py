@@ -39,6 +39,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_facts import 
     ExchangeLoaded,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_reads import (
+    AccountRead,
     BotFillsRead,
     BotPlannerRead,
     SymbolRulesRead,
@@ -89,6 +90,9 @@ from Sagittarius_Elite_Warrior.src.modules.market_data.contracts.i_market_data_s
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.i_venue_contexts import (
     IVenueContexts,
 )
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.owner_budget_registration import (
+    BUDGET_QUOTE_ASSET,
+)
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.request_priority import (
     RequestPriority,
     current_priority,
@@ -103,6 +107,7 @@ _FACTS_NOT_READ = "the exchange's facts were not read"
 _PLANNER_NOT_READ = "the planner's inputs were not read"
 _FILLS_NOT_READ = "the fills were not read"
 _STATIC_NOT_READ = "the exchange info was not read"
+_ACCOUNT_NOT_READ = "the account was not read"
 _BOT_GONE = "the bot is no longer stored"
 _NOT_ROUTINE = "a refresh is made at routine priority only"
 _CANDLES_NOT_READ = "the candles were not synced"
@@ -193,6 +198,30 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
         except Exception as failure:  # noqa: BLE001 - the seam to the exchange: any failed read is a word, never a thrown error
             logger.debug("static info of %s not read: %s", venue.value, failure)
             return RefreshOutcome(None, _STATIC_NOT_READ)
+        return RefreshOutcome(read_at)
+
+    def refresh_account(self, venue: TradingVenue) -> RefreshOutcome:
+        """`BOT-241`: the venue's account, once, whichever bots are on it. The read is the one the facts read begins with
+        (`check_connection`), so what the line shows is what the bot's facts would have said of the account."""
+        if current_priority() is not RequestPriority.ROUTINE:
+            return RefreshOutcome(None, _NOT_ROUTINE)
+        try:
+            status = self._contexts.get(venue).account_reader.check_connection()
+        except Exception as failure:  # noqa: BLE001 - the seam to the exchange: any failed read is a word, never a thrown error
+            logger.debug("account of %s not read: %s", venue.value, failure)
+            return RefreshOutcome(None, _ACCOUNT_NOT_READ)
+        available = (
+            status.summary.available_balance
+            if status.summary is not None
+            else status.usdt_balance
+        )
+        if status.failure is not None or not status.reachable or available is None:
+            logger.debug("account of %s not read: %s", venue.value, status.failure)
+            return RefreshOutcome(None, _ACCOUNT_NOT_READ)
+        read_at = self._clock.now()
+        self._exchange_reads.record_account(
+            AccountRead(venue, read_at, BUDGET_QUOTE_ASSET, available, status.can_trade)
+        )
         return RefreshOutcome(read_at)
 
     def _read_facts(self, bot: Bot) -> RefreshOutcome:

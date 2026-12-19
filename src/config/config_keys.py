@@ -180,6 +180,14 @@ class ConfigKeys(str, Enum):
     #: VPS tab may spend (percent). Above `CEILING_HIGHEST_PCT` it is lowered to it, so no setting reaches
     #: the 70 % soft line the exit reserve starts at.
     OPERATIONS_VPS_FACTS_WEIGHT_CEILING_PCT = "operations.vps_facts_weight_ceiling_pct"
+    #: `BOT-241` - how often the host reads again the account of each Futures venue it has a bot on, bots at rest
+    #: included, for the VPS tab (seconds). Below `ACCOUNT_LOWEST_FUTURES_S` it is raised to it. A read-only
+    #: refresh at `RequestPriority.ROUTINE`, inside `OPERATIONS_VPS_FACTS_WEIGHT_CEILING_PCT`.
+    OPERATIONS_VPS_ACCOUNT_REFRESH_FUTURES_S = (
+        "operations.vps_account_refresh_futures_s"
+    )
+    #: `BOT-241` - the same for a Spot venue, whose account read weighs more (below `ACCOUNT_LOWEST_SPOT_S` it is raised).
+    OPERATIONS_VPS_ACCOUNT_REFRESH_SPOT_S = "operations.vps_account_refresh_spot_s"
     #: `EPIC-047H` - whether the host writes the market-data file (forming candles, last and mark price)
     #: for the VPS tab. Off: the tab says "not published by the host".
     OPERATIONS_VPS_MARKET_RECORDER_ENABLED = "operations.vps_market_recorder_enabled"

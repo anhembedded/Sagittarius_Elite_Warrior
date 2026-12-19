@@ -64,6 +64,7 @@ from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_wo
     Read,
     Slot,
     State,
+    VenueDues,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.i_facts_refresh_requests import (
     ON_DEMAND_MIN_INTERVAL_S,
@@ -114,6 +115,7 @@ class FactsRefresher(IFactsRefreshRequests):
         self._deferred: dict[tuple[str, bool], float] = {}
         self._budgets: dict[TradingVenue, VenueBudget] = {}
         self._static_due: dict[TradingVenue, float] = {}
+        self._account_due = VenueDues()
         self._report = RefreshReport(settings.ceiling_pct)
 
     # -- the requesting thread -------------------------------------------------------------
@@ -170,6 +172,7 @@ class FactsRefresher(IFactsRefreshRequests):
             self._slots[target.bot_id] = Slot(now + STARTUP_GRACE_S + index * spacing)
         for venue in {t.venue for t in exposed} | set(self._source.venues()):
             self._static_due.setdefault(venue, now + STARTUP_GRACE_S)
+        self._account_due.track(targets.values(), now + STARTUP_GRACE_S)
 
     def _next_job(self, targets: dict[str, RefreshTarget], now: float) -> Job | None:
         self._take_requests(now)
@@ -186,6 +189,9 @@ class FactsRefresher(IFactsRefreshRequests):
         for venue, due in sorted(self._static_due.items(), key=lambda item: item[1]):
             if due <= now and self._venue_free(venue, now):
                 return Job(ReadKind.STATIC, venue)
+        account = self._account_due.next_due(now, lambda v: self._venue_free(v, now))
+        if account is not None:
+            return Job(ReadKind.ACCOUNT, account)
         running = sorted(
             (slot.due_s, bot_id)
             for bot_id, slot in self._slots.items()
@@ -310,12 +316,17 @@ class FactsRefresher(IFactsRefreshRequests):
     def _do(self, job: Job) -> RefreshOutcome:
         if job.kind is ReadKind.STATIC:
             return self._source.refresh_static(job.venue)
+        if job.kind is ReadKind.ACCOUNT:
+            return self._source.refresh_account(job.venue)
         return self._source.refresh(job.bot_id, SCOPE_OF[job.kind])
 
     def _settle(self, job: Job, outcome: RefreshOutcome, now: float) -> None:
         key = job.bot_id or job.venue.value
         if job.kind is ReadKind.STATIC:
             self._static_due[job.venue] = now + STATIC_EVERY_S
+        elif job.kind is ReadKind.ACCOUNT:
+            every = self._settings.account_every_s(job.venue)
+            self._account_due.done(job.venue, now + every)
         else:
             self._advance(job, outcome, now)
         if job.kind is ReadKind.CANDLES and outcome.read_at is not None:
@@ -381,7 +392,8 @@ class FactsRefresher(IFactsRefreshRequests):
 
     def _sleep_until_next_due(self, now: float) -> float:
         dues = [slot.due_s for slot in self._slots.values()]
-        dues += list(self._static_due.values()) + list(self._deferred.values())
+        dues += list(self._static_due.values()) + self._account_due.times()
+        dues += list(self._deferred.values())
         return (
             IDLE_S if not dues else max(min(min(dues) - now, IDLE_S), MIN_SPACING_S / 2)
         )

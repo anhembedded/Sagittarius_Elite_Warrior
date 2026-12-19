@@ -52,6 +52,10 @@ class ReadKind(Enum):
     STATIC = "static"
     #: The candle store of a bot's symbol, brought up to now for each pinned timeframe (a backfill).
     CANDLES = "candles"
+    #: A venue's account, read once whichever bots are on it (`BOT-241`): `ping`, `time`, the account and, on Spot, a
+    #: ticker for each holding. Seven on Futures (and the position mode's 30 at most once a minute, `PositionModeMemory`), twenty-six and up on Spot
+    #: (`BOT-240`'s table); the planning figure is the Spot one, the dearer, and the charge is what the header measured.
+    ACCOUNT = "account"
 
 
 #: Weight assumed for a read of each kind before one has been measured.
@@ -61,6 +65,7 @@ PLANNING_WEIGHT: dict[ReadKind, int] = {
     ReadKind.FILLS: 30,
     ReadKind.STATIC: 5,
     ReadKind.CANDLES: 50,
+    ReadKind.ACCOUNT: 26,
 }
 
 #: Reads the venue's call policy does not see, so the header cannot measure them: `market_data`'s own REST client

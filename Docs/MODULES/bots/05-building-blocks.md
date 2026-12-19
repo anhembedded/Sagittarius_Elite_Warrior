@@ -565,6 +565,9 @@ symbol list, which the desktop may not read from Binance in this tab (decision r
   records it as a `VenueSymbolsRead` (`bots/contracts/venue_symbols_read.py`, held by `adapters/latest_venue_symbols.py` →
   `LatestVenueSymbols`, read through `IHostVenueSymbols`). The static read is scheduled for **every enabled venue**, bots or not
   (`operations/application/vps_facts_refresher.py` → `_sync`; `bots/contracts/i_bot_read_refresh.py` → `IBotReadRefresh.venues`), so the first bot on a venue has its list.
+- **The account twin (`BOT-241`).** `ExchangeBotReadRefresh.refresh_account` is the venue job beside `refresh_static`: one
+  `check_connection` of the venue's account reader, held as an `AccountRead` (`bots/adapters/latest_exchange_reads.py` →
+  `LatestExchangeReads.record_account`, read through `HostExchangeReads.accounts`), scheduled for every venue that has a stored bot.
 - **One file, keyed by venue.** `operations/contracts/venue_symbols_document.py` → `VenueSymbolsDocument`, written to
   `state/venue-symbols.json` by a third `DocumentPublisher` (`operations/composition/vps_feed_host.py` → `VpsFeedHost.begin`,
   worker `venue-symbols`), wire name `sew.venue-symbols-document/1`. The bridge serves it as the kind `symbols`
