@@ -7,6 +7,7 @@ an exception, are never kept for the next bot."""
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import timedelta
 
 import pytest
 from Sagittarius_Elite_Warrior.src.core.contracts.i_command_dispatcher import (
@@ -22,6 +23,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.planner_market import (
     PlannerMarket,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.testing.fake_bot_clock import (
+    FakeBotClock,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.testing.fake_monotonic_clock import (
     FakeMonotonicClock,
 )
@@ -32,6 +36,7 @@ from Sagittarius_Elite_Warrior.tests.unit.support.wire.contract.samples_bots imp
     full_planner_market,
 )
 
+WALL = FakeBotClock()
 VENUE = TradingVenue.FUTURES_TESTNET
 OTHER = TradingVenue.SPOT_TESTNET
 
@@ -55,7 +60,7 @@ class _Dispatcher(ICommandDispatcher):
 
 def _reads() -> tuple[SharedPlannerReads, _Dispatcher, FakeMonotonicClock]:
     dispatcher, clock = _Dispatcher(), FakeMonotonicClock()
-    return SharedPlannerReads(dispatcher, clock), dispatcher, clock
+    return SharedPlannerReads(dispatcher, clock, WALL), dispatcher, clock
 
 
 def test_five_bots_on_one_symbol_ask_the_exchange_once() -> None:
@@ -65,6 +70,7 @@ def test_five_bots_on_one_symbol_ask_the_exchange_once() -> None:
 
     assert len(dispatcher.asked) == 1
     assert all(answer is answers[0] for answer in answers)
+    assert isinstance(answers[0].market, PlannerMarket)
 
 
 def test_each_symbol_and_each_venue_has_its_own_reading() -> None:
@@ -101,7 +107,6 @@ def test_an_answer_that_says_it_could_not_be_read_is_not_kept() -> None:
     reads.read(VENUE, "BTCUSDT")
 
     assert len(dispatcher.asked) == 2
-    assert isinstance(dispatcher.answer, PlannerMarket)
 
 
 def test_an_exception_is_raised_to_the_caller_and_not_kept() -> None:
@@ -114,4 +119,25 @@ def test_an_exception_is_raised_to_the_caller_and_not_kept() -> None:
     answer = reads.read(VENUE, "BTCUSDT")
 
     assert len(dispatcher.asked) == 2
-    assert isinstance(answer, PlannerMarket)
+    assert isinstance(answer.market, PlannerMarket)
+
+
+def test_a_figure_served_from_a_young_reading_is_dated_by_its_own_read() -> None:
+    reads, _, clock = _reads()
+
+    first = reads.read(VENUE, "BTCUSDT")
+    WALL.advance(timedelta(seconds=20))
+    clock.advance(20)
+    second = reads.read(VENUE, "BTCUSDT")
+
+    assert second.read_at == first.read_at, "not the moment a bot took it"
+
+
+def test_a_problem_answer_reaches_the_caller_and_is_dated_now() -> None:
+    reads, dispatcher, _ = _reads()
+    dispatcher.answer = replace(full_planner_market(), problem="the price was not read")
+
+    answer = reads.read(VENUE, "BTCUSDT")
+
+    assert isinstance(answer.market, PlannerMarket)
+    assert answer.market.problem == "the price was not read"

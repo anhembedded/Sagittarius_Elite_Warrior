@@ -10,6 +10,8 @@ reading). An answer that says why it could not be read (`PlannerMarket.problem`)
 from __future__ import annotations
 
 import threading
+from dataclasses import dataclass
+from datetime import datetime
 
 from Sagittarius_Elite_Warrior.src.core.contracts.i_command_dispatcher import (
     ICommandDispatcher,
@@ -20,6 +22,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_planner_
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.risk.bounded_age_reading import (
     BoundedAgeReading,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_clock import IBotClock
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_monotonic_clock import (
     IMonotonicClock,
 )
@@ -35,6 +38,22 @@ from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_ven
 SHARED_PLANNER_MAX_AGE_S = 30.0
 
 
+@dataclass(frozen=True, slots=True)
+class PlannerReading:
+    """What the exchange said of a symbol's planner inputs, and when it was asked."""
+
+    market: object
+    read_at: datetime
+
+
+class _NotKeptError(Exception):
+    """The answer was a problem or not a planner market; it goes to the caller and is not stored."""
+
+    def __init__(self, reading: PlannerReading) -> None:
+        super().__init__("a planner answer that is not kept")
+        self.reading = reading
+
+
 class SharedPlannerReads:
     """@brief The planner's inputs by (venue, symbol), shared while fresh."""
 
@@ -42,34 +61,43 @@ class SharedPlannerReads:
         self,
         dispatcher: ICommandDispatcher,
         monotonic: IMonotonicClock,
+        clock: IBotClock,
         max_age_s: float = SHARED_PLANNER_MAX_AGE_S,
     ) -> None:
         self._dispatcher = dispatcher
         self._monotonic = monotonic
+        self._clock = clock
         self._max_age_s = max_age_s
         self._lock = threading.Lock()
-        self._by_key: dict[tuple[TradingVenue, str], BoundedAgeReading[object]] = {}
+        self._by_key: dict[
+            tuple[TradingVenue, str], BoundedAgeReading[PlannerReading]
+        ] = {}
 
-    def read(self, venue: TradingVenue, symbol: str) -> object:
+    def read(self, venue: TradingVenue, symbol: str) -> PlannerReading:
         """The query's answer for the symbol, from the reading in hand when it is young.
         @raise Exception whatever the dispatcher raises; nothing is kept then."""
-        reading = self._reading_of(venue, symbol)
-        answer = reading.current()
+        try:
+            return self._reading_of(venue, symbol).current()
+        except _NotKeptError as not_kept:
+            return not_kept.reading
+
+    def _ask(self, venue: TradingVenue, symbol: str) -> PlannerReading:
+        answer = self._dispatcher.dispatch(
+            GetPlannerMarketQuery, GetPlannerMarketQuery(venue, symbol)
+        )
+        reading = PlannerReading(answer, self._clock.now())
         if not isinstance(answer, PlannerMarket) or answer.problem:
-            reading.invalidate()
-        return answer
+            raise _NotKeptError(reading)
+        return reading
 
     def _reading_of(
         self, venue: TradingVenue, symbol: str
-    ) -> BoundedAgeReading[object]:
+    ) -> BoundedAgeReading[PlannerReading]:
         with self._lock:
             reading = self._by_key.get((venue, symbol))
             if reading is None:
-                reading = BoundedAgeReading[object](
-                    lambda: self._dispatcher.dispatch(
-                        GetPlannerMarketQuery,
-                        GetPlannerMarketQuery(venue, symbol),
-                    ),
+                reading = BoundedAgeReading[PlannerReading](
+                    lambda: self._ask(venue, symbol),
                     self._monotonic,
                     self._max_age_s,
                 )

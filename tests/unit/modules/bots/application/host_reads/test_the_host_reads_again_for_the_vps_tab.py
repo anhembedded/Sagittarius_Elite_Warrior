@@ -178,7 +178,7 @@ class _World:
                 FakeMarketDataSources.ports(VENUE.market_data_venue, sync=self.sync)
             ),
             self.venue_symbols,
-            SharedPlannerReads(self.dispatcher, FakeMonotonicClock()),
+            SharedPlannerReads(self.dispatcher, FakeMonotonicClock(), _Clock()),
         )
 
     def add(self, bot_id: str, state: BotLifecycleState) -> None:

@@ -102,8 +102,9 @@ def test_five_bots_on_one_symbol_cost_exactly_the_pinned_weight(
         assert refresh.refresh(ids[0], scope).read_at is not None, "the warm-up read"
 
         # The first facts read pays the venue's position and asset modes once (60 on Futures), which is no bot's cost: the
-        # facts are counted after the warm-up. The planner and the fills have nothing cold, and a reading they share is made
-        # by the first read, so theirs is counted from it.
+        # facts are counted after the warm-up. The planner and the fills are counted from their first read, which makes the reading
+        # they share: their figures are one cold round (the venue's exchange info and time, 2 on Futures and 22 on Spot, are in the
+        # planner's; the fills' are one history read), not a steady state, and fail if each bot reads its own.
         mark = counted_from if scope in COUNTED_FROM_THE_FIRST_READ else meter.mark()
         outcomes = [refresh.refresh(bot_id, scope) for bot_id in ids]
         requests = meter.since(mark)

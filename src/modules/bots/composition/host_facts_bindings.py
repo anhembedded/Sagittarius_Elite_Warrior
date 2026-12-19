@@ -157,5 +157,6 @@ def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
         SharedPlannerReads(
             container.resolve(ICommandDispatcher),
             container.resolve(IMonotonicClock),
+            container.resolve(IBotClock),
         ),
     )

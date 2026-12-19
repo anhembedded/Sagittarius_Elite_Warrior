@@ -272,17 +272,17 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
     def _read_planner(self, bot: Bot) -> RefreshOutcome:
         definition = bot.definition
         try:
-            market = self._planner_reads.read(definition.venue, definition.symbol)
+            reading = self._planner_reads.read(definition.venue, definition.symbol)
         except Exception as failure:  # noqa: BLE001 - the seam to the exchange: any failed read is a word, never a thrown error
             logger.debug("Bot %s: planner not read: %s", bot.bot_id.value, failure)
             return RefreshOutcome(None, _PLANNER_NOT_READ)
+        market = reading.market
         if not isinstance(market, PlannerMarket) or market.problem:
             return RefreshOutcome(None, _PLANNER_NOT_READ)
-        read_at = self._clock.now()
         self._exchange_reads.record_planner(
-            BotPlannerRead(bot.bot_id.value, read_at, market)
+            BotPlannerRead(bot.bot_id.value, reading.read_at, market)
         )
-        return RefreshOutcome(read_at)
+        return RefreshOutcome(reading.read_at)
 
     def _read_fills(self, bot: Bot) -> RefreshOutcome:
         try:
