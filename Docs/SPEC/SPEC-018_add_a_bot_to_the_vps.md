@@ -36,7 +36,9 @@ Status: Current
 | The host took the command and no reply came in time | "…may or may not have been created there. Read the VPS Bots tab before sending it again." | the host may have created it, so it is never told as a failure to create, and nothing is sent again |
 | The bot was deleted while the question was open | "That bot no longer exists here, so nothing was sent." | the bot is read after the question, by id |
 | A build difference | The VPS tab's line reads "the VPS host runs build X, this desktop runs Y: run `sudo sew-update`" and nothing is read or sent | the handshake refuses a link of another build for good |
-| Add to VPS host… in the VPS tab | Off, with "Add to VPS is done from the Bots tab: this tab already shows the host's bots." | the VPS tab reads no symbol list from the exchange (decision D6) |
+| Add to VPS host… in the VPS tab | Off, with "Add to VPS is done from the Bots tab: this tab already shows the host's bots." | the VPS tab designs its own bots since `EPIC-047J` (New bot… there creates the bot on the host, its symbols the host's own list); Add to VPS stays the way to send a bot designed and backtested in the Bots tab |
+| New bot… in the VPS tab while the host is not reachable | Off, with "New bot needs the host: " and the host line's words | the symbols come from the host's file and the bot is created through its door, so both need the host |
+| The host has not published its symbol list (an older build, no file yet, a host that went quiet, a venue not read) | The picker's failure bar with Retry: "the host has not published the symbol list" or the reason, and no list | the tab never lists an exchange read it did not make and never falls back to Binance |
 
 ## 6. What this use case does NOT promise
 - That the bot starts, or that it passes the host's Checks: they run on the host and are read in the VPS tab.
