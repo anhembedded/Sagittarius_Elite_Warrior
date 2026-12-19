@@ -10,6 +10,14 @@ the exchange once.
 Start and Resume read through the venue's own ports and are never served from here (a read that confirms something
 never comes from a shared reading). An `EXIT_GUARD` positions read is passed to the inner port untouched, so a guard
 never meets a stale answer or the reserve's rules. A connection check that failed is not kept: the next bot asks again.
+
+**What it assumes, and what it still shows.** The host's refresh runs on one worker, so no second bot reads between a failed
+check being stored and being dropped. A positions read that came back empty while the check says the account holds positions
+(`open_position_count`) is dropped too, since "empty" is also how a venue that could not be reached answers
+(`IAccountSnapshot.open_positions`); an empty read the check cannot contradict is kept as any other. A bot's facts are therefore
+as old as the reading they took the account from (up to `SHARED_ACCOUNT_MAX_AGE_S` older than their own `read_at`), and an
+order or a fill does not drop the reading: the bots' own watches share theirs with `invalidate()`, the tab's figures are not
+a confirmation and wait for the next read.
 """
 
 from __future__ import annotations
@@ -75,7 +83,11 @@ class SharedAccountSnapshot(IAccountSnapshot):
     ) -> tuple[LivePosition, ...]:
         if priority is not RequestPriority.ROUTINE:
             return self._inner.open_positions(priority)
-        return self._positions.current()
+        positions = self._positions.current()
+        count = self.check_connection().open_position_count
+        if not positions and count:
+            self._positions.invalidate()
+        return positions
 
 
 class SharedAccountPorts(IVenueTradingPorts):

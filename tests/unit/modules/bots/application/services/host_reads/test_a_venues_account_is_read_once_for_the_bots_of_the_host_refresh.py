@@ -44,7 +44,7 @@ OTHER = TradingVenue.SPOT_TESTNET
 _AT = datetime(2026, 12, 19, tzinfo=UTC)
 
 
-def _status(*, reachable: bool = True) -> ExchangeConnectionStatus:
+def _status(*, reachable: bool = True, holding: int = 0) -> ExchangeConnectionStatus:
     return ExchangeConnectionStatus(
         venue=VENUE,
         reachable=reachable,
@@ -53,7 +53,7 @@ def _status(*, reachable: bool = True) -> ExchangeConnectionStatus:
         usdt_balance=Decimal(100),
         position_mode=None,
         margin_type=None,
-        open_position_count=0,
+        open_position_count=holding,
     )
 
 
@@ -141,3 +141,23 @@ def test_each_venue_has_its_own_reading_and_the_ports_are_the_inner_ones_otherwi
     assert (first.connection_checks, second.connection_checks) == (1, 1)
     assert ports.enabled() == inner.enabled()
     assert ports.get(VENUE).order_submission is inner.get(VENUE).order_submission
+
+
+def test_an_empty_positions_read_the_check_contradicts_is_not_kept() -> None:
+    account = FakeAccountSnapshot(_status(holding=1), [])
+    shared = _shared(account, FakeMonotonicClock())
+
+    shared.open_positions()
+    shared.open_positions()
+
+    assert account.position_reads == 2, "the account says it holds a position"
+
+
+def test_an_empty_positions_read_the_check_does_not_contradict_is_kept() -> None:
+    account = FakeAccountSnapshot(_status(holding=0), [])
+    shared = _shared(account, FakeMonotonicClock())
+
+    shared.open_positions()
+    shared.open_positions()
+
+    assert account.position_reads == 1
