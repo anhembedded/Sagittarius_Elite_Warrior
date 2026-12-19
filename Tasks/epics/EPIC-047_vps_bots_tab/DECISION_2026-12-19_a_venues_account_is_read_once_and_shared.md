@@ -59,7 +59,7 @@ D4's ceiling is 3 % of the venue's minute: 72 on Futures (2 400), 180 on Spot (6
 | 5 on one symbol | 236 | 56 | 36 | 3.3 → 0.8 |
 | 5 on five symbols | 280 | 232 | 132 | 3.9 → 1.8 |
 
-(Shared = account 12 once + per symbol 8 + planner 25 + fills 11; the fee held 24 h leaves 5 of the planner's 25.) With the default 120 s interval, today three bots already need more than one interval of ceiling, so the refresh is behind by design before it reaches five. A cadence of **5 s cannot sit inside the ceiling**: one Futures account read (account, positions, ping and time) weighs 12, so 5 s is 144 a minute against 72; 15 s is 48. On Spot the read is not measured (the fake charges Futures only): it reads `ping`, `time`, `get_account` and one ticker per non-dust holding, and the fee read repeats `get_account`; at Binance's documented 20 for `get_account` alone, 5 s is above 240 a minute against 180.
+(Shared = account 12 once + per symbol 8 + planner 25 + fills 11; the fee held 24 h leaves 5 of the planner's 25.) With the default 120 s interval, today three bots already need more than one interval of ceiling, so the refresh is behind by design before it reaches five. A cadence of **5 s cannot sit inside the ceiling**: one Futures account read (account, positions, ping and time) weighs 12, so 5 s is 144 a minute against 72; 15 s is 48. On Spot, measured by E2 ([BOT-240](../../completed/BOT-240_the_fake_exchange_weighs_spot_and_a_test_pins_what_n_bots_cost.md), the fake charging Spot's documented weights): five bots on one symbol weigh 560 for facts (112 a bot: `ping`, `time`, `account` 20, two equity tickers, `openOrders` 6, and the earlier-runs history read, `allOrders` and `myTrades` twice each, 80 of the 112), 140 for the planner (28 a bot: `account` 20 for the fee, `bookTicker`, `openOrders`) and 0 for fills. Against Spot's 180 a minute the facts of **two** bots already take a full minute of the ceiling, and 5 s is 22 or more a read, above 260 a minute.
 
 ## 2. Problems, each with its verdict (BOT-238 PRB-n)
 | ID | Verdict | Evidence |
@@ -107,7 +107,7 @@ D4's ceiling is 3 % of the venue's minute: 72 on Futures (2 400), 180 on Spot (6
 - **A new account class beside the trading module's refresh services:** a second mechanism (CR-4); the per-venue services exist and publish on the bus.
 
 ## 6. Risks and limits
-- The Spot figures are not measured; the fake exchange charges Futures only. Child E2 starts by giving it a Spot table, or says it could not.
+- The Spot figures are the documented weights the fake charges, not a measurement of the real exchange (E2 gave the fake its Spot table).
 - ❓ The 59 s between the host's "done" (19:13:28.718) and the bar clearing (19:14:27.878) on 2026-12-19 is **unknown**: no host log was supplied, and nothing in the code read here accounts for it.
 - ❓ Whether the trading module's 5 s services run on the headless host, and with what `TradingSessionState.enabled`.
 - A shared reading is bounded-age, not live: a balance changed on the exchange shows within the cadence, not at once; the command is the "now".
@@ -117,7 +117,7 @@ D4's ceiling is 3 % of the venue's minute: 72 on Futures (2 400), 180 on Spot (6
 | Ref | Outcome | Size | After |
 | :--- | :--- | :--- | :--- |
 | E1 | The Connect line shows the age of the account read (PRB-6); no behaviour change | S | — |
-| E2 | The fake exchange charges Spot's weights; a test counts N bots on one venue for 1, 2 and 5 and fails if the cost grows with N for an account- or symbol-scoped read (the ratchet) | M | — |
+| E2 | The fake exchange charges Spot's weights; a test pins what five bots on one venue cost, per read scope, as a ceiling that only falls (the ratchet) — **done**, [BOT-240](../../completed/BOT-240_the_fake_exchange_weighs_spot_and_a_test_pins_what_n_bots_cost.md) | M | — |
 | E3 | `BoundedAgeReading` moves to a place `operations` and `trading` may import, and is listed in `capabilities.md` | M | — |
 | E4 | The account part of FACTS is read once per account source, for bots at rest too, at the D3 cadence (PRB-1, 2, 5) | L | E2, E3 |
 | E5 | The symbol part and the planner's inputs are read once per venue and symbol; the fee is held per D4 (PRB-3) | M | E2, E3 |

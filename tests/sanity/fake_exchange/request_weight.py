@@ -1,4 +1,4 @@
-"""`BUG-216` — the request weight the Futures fake charges each request, as Binance documents it.
+"""`BUG-216`, `BOT-240` — the request weight the fake charges each request, as Binance documents it.
 
 @details The exchange limits an IP by weight per minute (2,400 on USDⓈ-M Futures), not by request
 count, and a request's weight depends on its path and, for two of them, on whether `symbol` is
@@ -6,9 +6,12 @@ given. `WeightMeter` records every request with its weight, so a test can say wh
 and which path spent it; `used_in_minute` is the figure the exchange returns in
 `X-MBX-USED-WEIGHT-1M`, which the app's own rate-limit policy reads.
 
-The table is the Futures one (`/fapi/`); a path it does not list weighs 1, as a new endpoint
-without a documented weight would be assumed to. Orders weigh 0 on the IP window (they count
-against the order-rate limit, a different budget).
+There are two tables: the Futures one (`/fapi/`) and, since `BOT-240`, the Spot one (`/api/`), which the
+fake served but charged 1 a request, so a Spot journey's weight was under-counted. Both are Binance's published
+weights for one request (Spot REST "Request weight", IP limit 6,000 a minute); a Spot figure is the documented
+one, not a measurement of the real exchange. A path a table does not list weighs 1, as a new endpoint without a
+documented weight would be assumed to. Futures orders weigh 0 on the IP window (they count against the order-rate
+limit, a different budget); a Spot order weighs 1.
 """
 
 from __future__ import annotations
@@ -48,6 +51,27 @@ _BY_SYMBOL: dict[tuple[str, str], tuple[int, int]] = {
     ("GET", "/fapi/v1/premiumIndex"): (1, 10),
     ("GET", "/fapi/v1/ticker/bookTicker"): (2, 5),
 }
+#: Spot (`/api/v3`): weight whatever the parameters.
+_SPOT_FIXED: dict[tuple[str, str], int] = {
+    ("GET", "/api/v3/ping"): 1,
+    ("GET", "/api/v3/time"): 1,
+    ("GET", "/api/v3/exchangeInfo"): 20,
+    ("GET", "/api/v3/klines"): 2,
+    ("GET", "/api/v3/account"): 20,
+    ("GET", "/api/v3/allOrders"): 20,
+    ("GET", "/api/v3/myTrades"): 20,
+    ("GET", "/api/v3/account/commission"): 20,
+    ("GET", "/api/v3/order"): 4,
+    ("POST", "/api/v3/order"): 1,
+    ("DELETE", "/api/v3/order"): 1,
+}
+#: Spot paths that weigh `(with symbol, without symbol)`.
+_SPOT_BY_SYMBOL: dict[tuple[str, str], tuple[int, int]] = {
+    ("GET", "/api/v3/openOrders"): (6, 80),
+    ("GET", "/api/v3/ticker/price"): (2, 4),
+    ("GET", "/api/v3/ticker/bookTicker"): (2, 4),
+}
+_SPOT_PREFIX = "/api/"
 _DEFAULT_WEIGHT = 1
 _SECONDS_PER_MINUTE = 60
 
@@ -55,10 +79,15 @@ _SECONDS_PER_MINUTE = 60
 def request_weight(method: str, path: str, params: dict[str, str]) -> int:
     """The weight Binance charges one request."""
     key = (method, path)
-    if key in _BY_SYMBOL:
-        with_symbol, without = _BY_SYMBOL[key]
+    by_symbol, fixed = (
+        (_SPOT_BY_SYMBOL, _SPOT_FIXED)
+        if path.startswith(_SPOT_PREFIX)
+        else (_BY_SYMBOL, _FIXED)
+    )
+    if key in by_symbol:
+        with_symbol, without = by_symbol[key]
         return with_symbol if params.get("symbol") else without
-    return _FIXED.get(key, _DEFAULT_WEIGHT)
+    return fixed.get(key, _DEFAULT_WEIGHT)
 
 
 @dataclass(frozen=True)
