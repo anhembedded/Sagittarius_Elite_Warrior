@@ -63,11 +63,17 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_latest_exchange_read
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_latest_venue_reads import (
     ILatestVenueReads,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_latest_venue_symbols import (
+    ILatestVenueSymbols,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_facts import (
     IVenueFacts,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.planner_market import (
     PlannerMarket,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.venue_symbols_read import (
+    VenueSymbolsRead,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.bot import Bot
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.bot_id import BotId
@@ -116,6 +122,7 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
         venue_reads: ILatestVenueReads,
         exchange_reads: ILatestExchangeReads,
         market_data: IMarketDataSources,
+        venue_symbols: ILatestVenueSymbols,
     ) -> None:
         self._store = store
         self._facts = facts
@@ -125,6 +132,7 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
         self._venue_reads = venue_reads
         self._exchange_reads = exchange_reads
         self._market_data = market_data
+        self._venue_symbols = venue_symbols
 
     def targets(self) -> tuple[RefreshTarget, ...]:
         stored = self._store.load_all().bots
@@ -173,6 +181,9 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
             provider = self._contexts.get(venue).metadata_provider
             provider.refresh()
             read_at = self._clock.now()
+            self._venue_symbols.record(
+                VenueSymbolsRead(venue, read_at, provider.listed_symbols())
+            )
             for symbol in symbols:
                 rules = provider.get_or_fetch(symbol)
                 if rules is not None:

@@ -43,6 +43,8 @@ class FakeMarketMetadataProvider(IMarketMetadataProvider):
         #: from `reads`: the port's whole point is that these are two
         #: different operations with two different costs.
         self.refreshes = 0
+        #: When set, `refresh()` raises it, as the real provider does when the catalog cannot be read.
+        self.refresh_failure: Exception | None = None
 
     def seed(self, metadata: Iterable[SymbolOrderMetadata]) -> None:
         """Replaces the catalog. Keyed the way the real provider keys it —
@@ -55,6 +57,8 @@ class FakeMarketMetadataProvider(IMarketMetadataProvider):
 
     def refresh(self) -> None:
         self.refreshes += 1
+        if self.refresh_failure is not None:
+            raise self.refresh_failure
 
     def listed_symbols(self) -> tuple[str, ...]:
         return tuple(sorted(self._catalog))
