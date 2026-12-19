@@ -86,7 +86,7 @@ Derived from the tree: `python3 scripts/render_claude_manifest.py` prints it fro
 | `templates/epic.md` | template | on demand, copied | The format of an epic's README.md under Tasks/epics/EPIC-nnn_slug/ (Tasks/epics/README.md). Copy it, fill every brace, delete this front matter. |
 | `templates/proposal.md` | template | on demand, copied | The format of an unaccepted proposal under Tasks/proposal/PRO-nnn.md (ONBOARDING §3). Copy it, fill every brace, delete this front matter and instructional comments. |
 | `templates/skill.md` | template | on demand, copied | The format of a repository skill under .claude/skills/<name>/SKILL.md (create-skill). Copy it, fill every brace, delete this front matter and instructional comments. |
-| `templates/task.md` | template | on demand, copied | The format of a standalone task under Tasks/backlog/ or an epic child under its incomplete/ directory (ONBOARDING §3). Copy it, fill every brace, delete this front matter and instructional comments. |
+| `templates/task.md` | template | on demand, copied | The format of a standalone task under Tasks/backlog/ or an epic child under its incomplete/ directory (ONBOARDING §3), as an Executable Task Contract (Planner – Executor – Reviewer). Copy it, fill every brace, delete this front matter and instructional comments. |
 | `templates/tracking.md` | template | on demand, copied | The format of an epic's TRACKING.md under Tasks/epics/EPIC-nnn_slug/ — required for every epic; its Gantt is required and refreshed whenever a child changes state. Copy it, fill every brace, delete this front matter and instructional comments. |
 <!-- manifest:end -->
 

@@ -1,36 +1,119 @@
-# EPIC-047I — A bot is created and edited in the VPS Bots tab, from the facts the host publishes
+# EPIC-047I — The design that lets the VPS Bots tab create a bot from the host's own facts is written, compared and put to the owner
 
-**Status:** 🔵 Planned — not started; the owner starts it when they choose (decision D3 below)
-**Source:** the owner, 2026-12-19, after the tab first connected to a real host: *"tui muốn VSP là serve á, còn UI là client, vậy khi kết nối được rùi thì UI phải làm được mấy việc đó chứ nhỉ?"* ("I want the VPS to be the server and the UI the client, so once connected the UI should be able to do those things, no?"); recorded in [the decision of 2026-12-19](../DECISION_2026-12-19_the_vps_tab_designs_a_bot_from_the_hosts_own_facts.md), D1 and D3.
-**Risk:** 🟡 — the tab already sends lifecycle commands to a real-money host; this adds a write path that creates a bot there. A bot is created as DRAFT through the host's own gate and a mainnet start still asks for the venue's name, so no new way to place an order is added. The risk is a regression of the rule that the tab opens no connection to Binance.
-**Complexity:** L — not measured. The first step measures it; do not trust this letter until step 1 is written.
+**Status:** 🔵 Planned — not started; the owner starts it when they choose ([decision of 2026-12-19](../DECISION_2026-12-19_the_vps_tab_designs_a_bot_from_the_hosts_own_facts.md) D3)
+**Task type:** Design
+**Reasoning demand:** High — the symbol list must reach the tab without a Binance connection from the desktop, under the host's REST weight ceiling, without a free-text symbol field; three constraints that pull against each other
+**Readiness:** Ready — inputs localised at `ec5a74a8`, the options framed below; the choice between them is this task's work, and it ends at the owner's answer
+**Source:** the owner, 2026-12-19, after the tab first connected to a real host: *"tui muốn VSP là serve á, còn UI là client, vậy khi kết nối được rùi thì UI phải làm được mấy việc đó chứ nhỉ?"* ("I want the VPS to be the server and the UI the client, so once connected the UI should be able to do those things, no?"); rewritten as an executable contract on the owner's request of the same day
+**Risk:** 🟢 — documents only; no code, setting or order changes
+**Complexity:** M — about fifteen files to read, one design section, one decision record, one downstream contract
 **Epic:** [EPIC-047](../README.md)
-**Depends on:** [EPIC-047E](../completed/EPIC-047E_the_vps_bots_tab.md) (the tab, the `add` verb) and [EPIC-047H](EPIC-047H_the_host_serves_market_data_and_refreshed_facts_to_the_bridge.md) (the host's market data and exchange facts). Recommended before starting (decision O1, the owner has not decided): the owner has run row 11 of [`headless_runbook.md`](../../../../Docs/OPERATIONS/headless_runbook.md) §14.6 on a real host.
+**Depends on:** [EPIC-047E](../completed/EPIC-047E_the_vps_bots_tab.md) and [EPIC-047H](EPIC-047H_the_host_serves_market_data_and_refreshed_facts_to_the_bridge.md) (merged). Advised, not decided by the owner (decision O1): the owner runs row 11 of [`headless_runbook.md`](../../../../Docs/OPERATIONS/headless_runbook.md) §14.6 first.
 
 ---
 
 ## 1. Context and problem
-In the VPS Bots tab, `New bot…`, `Save bot` and `Save and start` are greyed out, and `Add to VPS host…` is off with "Add to VPS is done from the Bots tab: this tab already shows the host's bots" ([`SPEC-018`](../../../../Docs/SPEC/SPEC-018_add_a_bot_to_the_vps.md) §5). The reason is D6 of [the 2026-10-27 record](../DECISION_2026-10-27_a_vps_bot_reaches_binance_only_through_the_vps.md): the editor reads a symbol list, filters and candles from the exchange, and the VPS tab opens no connection to Binance. The owner wants the VPS to be the server and the desktop only a client, so the tab should design a bot too.
 
-What exists on the real host (observed 2026-12-19, build `7488f3a5`): its `hello` lists the wire roots `sew.exchange-facts/1`, `sew.venue-choices/1`, `sew.candle-window/1`, `sew.planner-market/1`, `sew.plan-risk-read/1` and `sew.market-data-document/1`. The host's door already has an `add` verb that creates a DRAFT (`IVpsDelivery`, `AddBotToVpsCommand`).
+### 1.1 Context
+In the VPS Bots tab `New bot…` is off with `NO_NEW_BOT_HERE` ("Create a bot in the Bots tab and send it with Add to VPS: this tab reads no symbol list from the exchange"), set by `vps_arrangement`. The owner wants the tab to create a bot itself. Read at `ec5a74a8`, the write path already exists: the tab's dispatcher translates `CreateBotCommand` into the host's `add` and `EditBotCommand` into `edit`, and carries delete and move. What it refuses on purpose: a rename (`NOT_CARRIED_RENAME`) and a start that carries edits (`NOT_CARRIED_START_EDITS`, so Save and start). What has no source on the host side: **the venue's symbol list** for `NewBotDialog`, which today comes from `ISymbolCatalog` on the desktop's own container, a Binance read the tab may not make. The host publishes per-bot market data (`MarketDataDocument.symbols` holds the bots' symbols, not the venue's list), venue choices and per-bot exchange facts.
 
-## 2. Acceptance criteria
-Evidence is the pull request's head and its runs; "owner step" means not run on a real machine.
-- [ ] **Step 1, before any code: a written finding in §3 that the owner reads.** It answers, with `path` → `symbol` at a named commit: (a) where the Bots tab's `New bot` editor and its helpers get the symbol list, filters and precision, candles and account facts from; (b) which of those the host already publishes (name the wire root) and which it does not; (c) what the host must publish additionally and its cost in REST weight against the ceiling of D4 of the 2026-10-27 record; (d) a proposed cut for version one (decision record O2) and an honest size. The owner decides the cut.
-- [ ] **In the VPS tab, `New bot…`, `Save bot` and, if the cut includes it, `Save and start` work for the host's bots**, and the bot exists on the host as DRAFT with the host's own Checks; the host's own words are shown. The host's gate judges the entry again after the wire; the app adds no rule.
-- [ ] **The editor offers only what the host published.** The symbol picker lists the host's symbols; offline the editor is read-only with the age of the data ("data as of …") and never falls back to Binance.
-- [ ] **The VPS tab still opens no connection to Binance.** The static guard (baseline 0, it only falls) and the zero-call test of D7 of the 2026-10-27 record pass, and a new test creates a bot in the VPS tab over a fake host with a recording fake exchange and records zero exchange calls.
-- [ ] **A real-money start still goes through the host's own handlers and asks for the venue's name** (charter AC4). Nothing in this task sets a threshold on orders, positions or money.
-- [ ] **The Bots tab is unchanged** (AC8), the two tabs still use the same classes (AC7), and `Add to VPS host…` in the Bots tab still works.
-- [ ] **The design is updated in step:** the module design under `Docs/MODULES/bots/`, [`SPEC-018`](../../../../Docs/SPEC/SPEC-018_add_a_bot_to_the_vps.md) (its §5 row and §6 list) and the runbook's §14.6 row 11.
-- [ ] **Owner step:** on a real host, design a bot in the VPS tab, see it as DRAFT in the list, start it on a testnet venue. Not run.
+### 1.2 Problems (PRB-n)
+| ID | Problem | Root cause or failure mode |
+| :--- | :--- | :--- |
+| PRB-1 | New bot in the VPS tab has no list of the venue's tradeable symbols to offer | The dialog's list is the desktop's `ISymbolCatalog`; the host publishes no venue-wide list; the rule of 2026-10-27 D1 forbids the desktop to read Binance in this tab |
+| PRB-2 | It is not known which of the editor's helpers (`Suggest from ATR`, `Suggest from Bollinger`, `Fit levels`, the Plan rows' checks) work over the host's published facts | Nobody has traced each helper's reads for the VPS tab |
+| PRB-3 | Save and start and a rename are refused in the tab | Deliberate limits of `remote_requests.py` (one command, one audit line, the host's own gate); whether version one lifts them is undecided |
+| PRB-4 | A symbol the owner types by hand would bypass the picker | `BUG-155`: a free-text symbol field beside `SymbolPickerOverlay` is a reuse defect (review A7) |
 
-## 3. Design
-Not written. Step 1 above is the design's first section. Constraints that hold whatever it finds:
-- Pattern: a thin client over a server that owns the state. The write path is the host's existing door (`add` or a sibling verb); the desktop adds no rule the host does not also enforce.
-- The bridge keeps calling no exchange and loading no key (D2 of the 2026-10-27 record). New data reaches it as files the host writes.
-- Prefer reusing the Bots screen's classes behind its doors (EPIC-048) over a second editor; the `IVpsTab` allowlist entry in `architecture-rule.md` §3.1 is the seam.
-- Not in this task: the Backtest workbench in the VPS tab (D6's other half; decision O3), editing exchange keys, alert channels or the loss cap remotely (README §5).
+### 1.3 Required inputs
+All at commit `ec5a74a8` unless stated.
+| Input | Section, symbol or lines | Role | Baseline |
+| :--- | :--- | :--- | :--- |
+| `Tasks/epics/EPIC-047_vps_bots_tab/DECISION_2026-12-19_the_vps_tab_designs_a_bot_from_the_hosts_own_facts.md` | D1–D3, O1–O3 | Authoritative | 2026-12-19 |
+| `Tasks/epics/EPIC-047_vps_bots_tab/DECISION_2026-10-27_a_vps_bot_reaches_binance_only_through_the_vps.md` | §2 D1, D2, D4, D6, D7; §6 | Authoritative | 2026-10-27 |
+| `Docs/SPEC/SPEC-018_add_a_bot_to_the_vps.md` | §3, §5, §6 | Authoritative | Current |
+| `src/modules/bots/ui/bots_screen/vps_backend.py` | `NO_NEW_BOT_HERE`, `vps_dependencies`, `vps_arrangement` | Authoritative | `ec5a74a8` |
+| `src/modules/bots/adapters/remote_host/remote_requests.py` | `request_of`, `_on_bot`, `_edit`, `_add` | Authoritative | `ec5a74a8` |
+| `src/modules/bots/adapters/remote_host/remote_queries.py` | `RemoteQueries.answer` (the queries served) | Authoritative | `ec5a74a8` |
+| `src/modules/bots/ui/bots_screen/new_bot_dialog.py` | `NewBotDialog` | Authoritative | `ec5a74a8` |
+| `src/modules/bots/ui/bots_screen/new_bot_symbols.py` | module docstring, `NewBotSymbols`, `new_bot_symbols` | Authoritative | `ec5a74a8` |
+| `src/modules/bots/ui/bots_screen/bot_venues.py` | `BotVenues.new_bot` | Reference | `ec5a74a8` |
+| `src/modules/market_data/contracts/i_symbol_catalog.py` | `ISymbolCatalog` | Authoritative | `ec5a74a8` |
+| `src/modules/operations/contracts/market_data_document.py` | `SymbolMarket`, `MarketDataDocument` | Authoritative | `ec5a74a8` |
+| `src/modules/operations/application/host_command_codec.py` | module docstring (the `add` entry) | Reference | `ec5a74a8` |
+| `src/modules/bots/contracts/i_vps_tab.py` | `IVpsTab` | Authoritative | `ec5a74a8` |
+| `tests/unit/shell/vps_link/test_the_vps_tab_opens_no_connection_to_the_exchange.py`, `tests/unit/architecture/test_the_vps_tab_reaches_no_binance_client.py` | the whole files | Authoritative | `ec5a74a8` |
+| `.claude/rules/capabilities.md` | the `SymbolPickerOverlay` row | Authoritative | Current |
+| `Docs/MODULES/bots/` | the file that draws the VPS tab and Add to VPS (`05-building-blocks.md` "Built: Add to VPS…", `06-runtime.md` "Add to VPS…") | Reference | Current |
 
-## 4. Notes
-Created 2026-12-19 as documentation only. No code was written and no model or session is assigned. The coordinator's advice, not the owner's decision: start after the owner has run row 11, so a defect in Add to VPS is found before this task builds on it.
+### 1.4 Scope
+- **In scope:** a design section in this file (§4.1 filled with the options compared and a recommendation); a decision record `DECISION_<date>_the_vps_tab_lists_the_hosts_symbols.md` in the epic folder, Proposed until the owner answers; the contract of [EPIC-047J](EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) brought to `Ready` once the owner answers.
+- **Out of scope:** any change under `src/`, `tests/`, `scripts/`; the Backtest workbench in the tab (decision O3 of 2026-12-19); editing keys, alert channels or the loss cap remotely (epic README §5).
+- **Invariants to preserve:** the VPS tab opens no connection to Binance, signed or public (2026-10-27 D1; held by the two tests above, baseline 0); the bridge calls no exchange and loads no key, new data reaches it as files the host writes (D2); the host's REST reads stay under the weight ceiling of D4 (3 % of the venue's minute weight by default) and never use the exit reserve; one `QAction` per command and the symbol is chosen in `SymbolPickerOverlay`, never typed (`BUG-155`); a mainnet start still asks for the venue's name and the host judges it; no threshold on orders, positions or money is set here.
+
+## 2. Evaluation criteria (CR-n)
+| ID | Criterion | Target and measurement | Addresses |
+| :--- | :--- | :--- | :--- |
+| CR-1 | No Binance connection from the desktop in the tab | The two tests above stay green, unchanged | PRB-1 |
+| CR-2 | Host REST weight added | Within the D4 ceiling; stated in weight per minute against the venue's limit | PRB-1 |
+| CR-3 | Freshness of the list | A symbol listed or delisted reaches the picker within a stated bound (hours, not days) | PRB-1 |
+| CR-4 | Reuse | The Bots tab's `NewBotDialog` and `SymbolPickerOverlay` reused; no second dialog | PRB-1, PRB-4 |
+| CR-5 | Size of the change | Files touched per option, counted | PRB-1, PRB-2, PRB-3 |
+
+## 3. Acceptance criteria
+- [ ] 1. §4.1 holds at least the three options below, each scored against CR-1 to CR-5 with the evidence (`path` → `symbol` at a named commit), and one recommendation.
+- [ ] 2. PRB-2 is answered: a table of each editor helper and Plan check, what it reads, and whether the host already serves it (name the query and the wire root), with the cost of each gap.
+- [ ] 3. PRB-3 is answered: a recommendation for Save and start and rename in version one, with what the host's door would need.
+- [ ] 4. A decision record in the epic folder, Proposed, with the Constitution check for any default it proposes, and the owner's question in the form of `report-rule.md` §2.
+- [ ] 5. After the owner answers: the decision record Accepted with the owner's words, and [EPIC-047J](EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) filled to all seven Definition of Ready gates and marked `Ready`.
+
+## 3a. Reuse
+None: no UI or application need — this task writes documents. The design it produces must name the reuse for 047J (`NewBotDialog`, `SymbolPickerOverlay`, `ISymbolPickerSource`, the tab's existing `RemoteCommandDispatcher`).
+
+## 4. Approach
+
+### 4.1 Selected solution
+Options to compare (the task may add one; it does not drop one without a reason):
+- **OPT-A — the host publishes the venue's symbol list as a file the bridge reads.** The host already holds exchange info for its venues; it writes the tradeable symbols per venue (owner-only, atomic, with a revision), refreshed on a slow schedule inside the D4 ceiling; a new query or root serves it; the tab's picker reads it through an `ISymbolPickerSource` backed by the link.
+- **OPT-B — the picker in the tab reads the desktop's last cached list.** No new host data; but the list is the desktop's own earlier Binance read, of unknown age, and the owner's rule says Binance data comes through the VPS.
+- **OPT-C — keep New bot in the Bots tab and Add to VPS** (today's path), and only lift `NO_NEW_BOT_HERE` to point at it more clearly. Smallest; does not meet the owner's D1.
+- **Recommendation:** written by this task. **Authority:** the owner chooses (the 2026-12-19 record D1 sets the goal, not the mechanism; OPT-A adds REST load and a host file, so it waits for the owner under `ONBOARDING.md` §7).
+
+### 4.2 Plan
+| Step | Target (path and symbol) | Action | Expected result |
+| :--- | :--- | :--- | :--- |
+| 1 | `new_bot_symbols.py` → `new_bot_symbols`; `i_symbol_catalog.py` → `ISymbolCatalog` | Trace where the symbol list comes from and what the picker needs | The list's source and shape written in §4.1 |
+| 2 | `remote_queries.py` → `RemoteQueries.answer`; `market_data_document.py` → `MarketDataDocument` | List what the host serves today | A table of served queries and roots |
+| 3 | The editor helpers reached from `bots_commands.py` (Suggest from ATR, Suggest from Bollinger, Fit levels) | Trace each helper's reads | PRB-2's table |
+| 4 | `remote_requests.py` → `_on_bot`, `_edit` | Read the deliberate refusals | PRB-3's recommendation |
+| 5 | The 2026-10-27 record D4 | Price OPT-A's REST weight against the ceiling | CR-2 stated per venue |
+| 6 | §4.1 of this file; a new decision record | Score OPT-A/B/C against CR-1–CR-5; recommend | Acceptance 1–4 |
+| 7 | The owner | Put the question (`report-rule.md` §2) | An answer, quoted |
+| 8 | 047J's file | Fill the seven DoR gates for the chosen option; mark it `Ready` | Acceptance 5 |
+
+### 4.3 Conditional handling and stop conditions
+- **Pre-authorised fallbacks:** if step 1 shows the host already publishes a venue-wide list under another name, say so, drop OPT-A's new file from the comparison and keep the rest.
+- **Stop conditions:** an input differs from its `ec5a74a8` description in a way that changes the options (a new root, a removed refusal); every option breaks an invariant of §1.4; a step needs a change to a guard or a test (out of scope here).
+
+## 5. Changes, per file
+| File | Change |
+| :--- | :--- |
+| this file | §4.1 filled; Implementation notes |
+| `Tasks/epics/EPIC-047_vps_bots_tab/DECISION_<date>_the_vps_tab_lists_the_hosts_symbols.md` | new decision record |
+| `Tasks/epics/EPIC-047_vps_bots_tab/incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md` | filled to `Ready` after the owner answers |
+| `Tasks/epics/EPIC-047_vps_bots_tab/README.md`, `TRACKING.md` | the rows and bars of 047I and 047J |
+
+## 6. Verification
+| AC | Check | Tier | Expected result | Evidence | Result |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1–3 | A reader opens each cited `path` → `symbol` at the named commit | manual | every citation resolves and says what §4.1 claims | Not done | Not done |
+| 4 | `python3 scripts/check_skill_prompt_references.py` and `PYTHONPATH=.. python -m pytest tests/unit/test_task_board_is_consistent.py -q` | document guards | exit 0 | Not done | Not done |
+| 5 | The owner's answer quoted in the record; 047J's seven DoR sections filled | manual | `Readiness: Ready` on 047J with no open fork | Not done | Not done |
+
+- **Review:** documentation-only, so no reviewer session unless the owner asks; the owner's answer is the gate.
+
+## 7. Docs touched
+None under `Docs/`, because this task decides; `Docs/MODULES/bots/` and `SPEC-018` change with 047J's code.
+
+## Notes
+Rewritten 2026-12-19 in the contract format the owner adopted the same day (`.claude/skills/execute-task/references/task-contract.md`). Facts found while rewriting, at `ec5a74a8`: the write path (`add`, `edit`, delete, move) already exists in `remote_requests.py`; the only missing source for New bot is the venue's symbol list. No code written.
