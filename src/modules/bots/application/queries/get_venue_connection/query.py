@@ -15,3 +15,7 @@ class GetVenueConnectionQuery:
 
     venue: TradingVenue
     symbol: str
+    #: `BOT-245`: the person asked the host to read now (the VPS tab's Refresh from host): the tab reads no
+    #: exchange, so the remote backend asks the host through its `refresh-facts`, whatever the host has published.
+    #: This computer's own backend reads the exchange at every read and does not look at it.
+    ask_host_to_read: bool = False

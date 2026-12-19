@@ -14,7 +14,6 @@ import pytest
 from Sagittarius_Elite_Warrior.src.core.contracts.i_command_dispatcher import (
     ICommandDispatcher,
 )
-from Sagittarius_Elite_Warrior.src.core.contracts.i_cqrs import IQueryHandler
 from Sagittarius_Elite_Warrior.src.core.vo.market_timeframes import (
     DEFAULT_CHART_TIMEFRAMES,
 )
@@ -36,9 +35,6 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_planner_
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.exchange_bot_read_refresh import (
     CANDLES_BACK,
     ExchangeBotReadRefresh,
-)
-from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.shared_planner_reads import (
-    SharedPlannerReads,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_fills import (
     BotFill,
@@ -64,9 +60,6 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.planner_market import 
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.testing.fake_bot_store import (
     FakeBotStore,
-)
-from Sagittarius_Elite_Warrior.src.modules.bots.contracts.testing.fake_monotonic_clock import (
-    FakeMonotonicClock,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.bot import (
     Bot,
@@ -107,6 +100,9 @@ from Sagittarius_Elite_Warrior.src.modules.trading.contracts.testing.fake_venue_
 )
 from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
     TradingVenue,
+)
+from Sagittarius_Elite_Warrior.tests.unit.modules.bots.application.host_reads.planner_via_dispatcher import (
+    shared_planner_of,
 )
 from Sagittarius_Elite_Warrior.tests.unit.modules.operations.host_facts.host_facts_world import (
     spot_facts,
@@ -154,18 +150,6 @@ class _Dispatcher(ICommandDispatcher):
         return self.fills
 
 
-class _Planner(IQueryHandler[GetPlannerMarketQuery, PlannerMarket]):
-    """The planner query's handler as the refresh reaches it: it asks the world's dispatcher, which records the priority."""
-
-    def __init__(self, dispatcher: _Dispatcher) -> None:
-        self._dispatcher = dispatcher
-
-    def execute(self, query: GetPlannerMarketQuery) -> PlannerMarket:
-        answer = self._dispatcher.dispatch(GetPlannerMarketQuery, query)
-        assert isinstance(answer, PlannerMarket)
-        return answer
-
-
 class _World:
     def __init__(self, state: BotLifecycleState = BotLifecycleState.RUNNING) -> None:
         self.store = FakeBotStore()
@@ -191,9 +175,7 @@ class _World:
                 FakeMarketDataSources.ports(VENUE.market_data_venue, sync=self.sync)
             ),
             self.venue_symbols,
-            SharedPlannerReads(
-                _Planner(self.dispatcher), FakeMonotonicClock(), _Clock()
-            ),
+            shared_planner_of(self.dispatcher, _Clock()),
         )
 
     def add(self, bot_id: str, state: BotLifecycleState) -> None:

@@ -80,6 +80,7 @@ NO_ADD_TO_VPS_HERE = (
     "Add to VPS is done from the Bots tab: this tab already shows the host's bots."
 )
 NEW_BOT_NEEDS_THE_HOST = "New bot needs the host: "
+REFRESH_NEEDS_THE_HOST = "Sync from host needs the host: "
 
 
 def unavailable_workbench(_venue: TradingVenue) -> WorkbenchPorts:
@@ -110,10 +111,20 @@ def new_bot_unavailable_for(line: HostLine) -> str:
     return "" if line.ok else f"{NEW_BOT_NEEDS_THE_HOST}{line.text}"
 
 
+def refresh_from_host_unavailable_for(line: HostLine) -> str:
+    """Why Refresh from host is off for the line above the tab now; `""` while the host is connected (`BOT-245`)."""
+    return "" if line.ok else f"{REFRESH_NEEDS_THE_HOST}{line.text}"
+
+
 def follow_host_line(view: BotsView) -> None:
     """New bot follows the line above the tab: on while the host is reachable, off with the line's words otherwise."""
     view.host_line.line_drawn.connect(
         lambda line: view.model.set_new_bot_unavailable(new_bot_unavailable_for(line))
+    )
+    view.host_line.line_drawn.connect(
+        lambda line: view.model.refresh_from_host.say(
+            refresh_from_host_unavailable_for(line)
+        )
     )
 
 

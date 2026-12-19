@@ -41,6 +41,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bot_facts import 
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bot_readiness_fsm_matrix import (
     ReadinessState,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.command_availability import (
+    CommandAvailability,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.connect_view import (
     ConnectView,
 )
@@ -59,6 +62,11 @@ from Sagittarius_Elite_Warrior.src.support.ui_kit.status_view_model import (
 
 #: Log lines kept across every bot; the selected bot's are filtered out of them.
 LOG_LIMIT = 1000
+
+#: Why Refresh from host is off in the Bots tab: it reads the exchange itself.
+NO_HOST_TO_ASK_HERE = (
+    "This tab reads the exchange itself; Sync from host is the VPS tab's."
+)
 
 
 class BotsViewModel(StatusMessageViewModel):
@@ -83,6 +91,8 @@ class BotsViewModel(StatusMessageViewModel):
     new_bot_availability_changed = Signal()
     #: Whether Add to VPS works in this tab changed (`EPIC-047E`: it is the Bots tab's command, off in the VPS tab).
     add_to_vps_availability_changed = Signal()
+    #: The person asked the host to read the selected bot's venue account now (`BOT-245`).
+    refresh_from_host_requested = Signal()
     #: The selected bot's venue account was read, or could not be
     #: (`EPIC-034D`).
     connect_changed = Signal()
@@ -137,6 +147,8 @@ class BotsViewModel(StatusMessageViewModel):
         self.action_in_flight = False
         self.new_bot_unavailable = ""
         self.add_to_vps_unavailable = ""
+        #: Sync from host is the VPS tab's: off until its arrangement says there is a host to ask (`BOT-245`).
+        self.refresh_from_host = CommandAvailability(NO_HOST_TO_ASK_HERE, self)
         self._log: deque[str] = deque(maxlen=LOG_LIMIT)
         #: What the log's source says of itself (the VPS tab: the age of the last line, a refusal); empty in the Bots tab.
         self.log_note = ""

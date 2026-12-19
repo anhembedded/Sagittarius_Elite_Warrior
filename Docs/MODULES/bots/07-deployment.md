@@ -175,7 +175,7 @@ under load they come later, not earlier. A failed read keeps the last snapshot a
 cause (`[vps-refresh]`). The on-demand verb is `bot refresh-facts <id>` (`core/contracts/host_control.py` →
 `HostControlAction.REFRESH_FACTS`): the host queues it and answers at once (`operations/application/refresh_facts_outcome.py`
 → `refresh_outcome`), at most once per 30 s per bot, counted inside the ceiling. The VPS tab's Connect step sends it for a bot the host has not
-read (`BUG-281`), and an asked bot also brings its venue's account read forward at once (`FactsRefresher._take_requests`, `BOT-245`) and its venue's static read (the symbol rules)
+read (`BUG-281`), and the Bots menu's **Sync from host** (the VPS tab's command, off in this computer's Bots tab; `bots/ui/bots_screen/bots_commands.py` → `REFRESH_FROM_HOST`) sends it for the selected bot whatever the host has published, through `bots/ui/bots_screen/connect_step.py` → `ConnectStep.refresh_from_host` and the query's `ask_host_to_read` (`BOT-246`), then reads what the host published again after `FOLLOW_UP_MS`, and an asked bot also brings its venue's account read forward at once (`FactsRefresher._take_requests`, `BOT-245`) and its venue's static read (the symbol rules)
 unless one ran in the last 300 s (`FactsRefresher._ask_for_the_rules`, `ASKED_STATIC_MIN_S`): the schedule creates that read only for a venue with an exposed bot, so a host
 holding only DRAFTs would otherwise never publish the rules the Connect step needs.
 

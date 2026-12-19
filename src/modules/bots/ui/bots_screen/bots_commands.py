@@ -55,6 +55,7 @@ REFRESH_FILLS = f"{_PREFIX}.refresh_fills"
 FIT_LEVELS = f"{_PREFIX}.fit_levels"
 RETRY_CONNECTION = f"{_PREFIX}.retry_connection"
 REFRESH_EXCHANGE = f"{_PREFIX}.refresh_exchange"
+REFRESH_FROM_HOST = f"{_PREFIX}.refresh_from_host"
 FIX_NEXT = f"{_PREFIX}.fix_next"
 ARM_STRATEGY = f"{_PREFIX}.arm_strategy"
 DISARM_STRATEGY = f"{_PREFIX}.disarm_strategy"
@@ -131,6 +132,8 @@ def bots_commands(route: str) -> tuple[CommandContribution, ...]:
         command(RETRY_CONNECTION, "Retry ven&ue account", on_toolbar=False),
         # `BOT-174`: asks the exchange again for the facts its readiness is judged on.
         command(REFRESH_EXCHANGE, "Refresh &exchange check", on_toolbar=False),
+        # `BOT-245`: the VPS tab asks the host to read the selected bot's venue account now.
+        command(REFRESH_FROM_HOST, "S&ync from host", on_toolbar=False),
         # `EPIC-034H`: does the first fix the Plan's list of what is left offers.
         command(FIX_NEXT, "Fi&x next item", on_toolbar=False),
         live_stream_command(_CONTRIBUTOR, _PREFIX, route, BOTS_MENU, "Li&ve stream"),

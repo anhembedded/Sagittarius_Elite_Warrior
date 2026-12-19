@@ -129,7 +129,8 @@ class RemoteCommandDispatcher(ICommandDispatcher):
     def _asking_the_host_to_read(
         self, query: GetVenueConnectionQuery, current: HostWorld, answer: object
     ) -> object:
-        """A Connect read the host has nothing published for asks the host to read (`BUG-281`).
+        """A Connect read the host has nothing published for, or one the person asked to be made now (`BOT-245`, Refresh from
+        host), asks the host to read (`BUG-281`).
 
         The tab reads no exchange, so a bot the host's schedule does not reach (a DRAFT has no exposure) stays
         unread until someone asks. The Connect step is the one door that asks, on its first read, on Retry and on
@@ -141,7 +142,8 @@ class RemoteCommandDispatcher(ICommandDispatcher):
         inside 30 s of a read). A read-only ask is never recorded as unanswered when it is lost
         (`READ_ONLY_ACTIONS`) and does not take the bot's one-command-at-a-time claim: it changes nothing, so it can
         neither be applied twice nor make a command wait."""
-        if not (isinstance(answer, HostNotRead) and current.connected):
+        asked = isinstance(answer, HostNotRead) or query.ask_host_to_read
+        if not (asked and current.connected):
             return answer
         request = refresh_request_of(query, {bot.bot_id: bot for bot in current.bots})
         if request is None:
@@ -153,7 +155,9 @@ class RemoteCommandDispatcher(ICommandDispatcher):
             request.bot_id,
             reply.status.value,
         )
-        return replace(answer, host_said=reply.message)
+        if isinstance(answer, HostNotRead):
+            return replace(answer, host_said=reply.message)
+        return answer
 
     def _command(self, message: object, current: HostWorld) -> BotCommandResult:
         if isinstance(message, ConfirmBotResumeCommand) and message.proposal is None:

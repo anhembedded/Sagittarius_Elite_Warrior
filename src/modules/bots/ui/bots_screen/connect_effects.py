@@ -54,6 +54,7 @@ class ConnectEffects:
         self._refresh_detail = refresh_detail
         step.changed.connect(self._apply)
         view.model.retry_connect_requested.connect(step.retry)
+        view.model.refresh_from_host_requested.connect(step.refresh_from_host)
 
     def present_chart(self, bot: BotSnapshot | None) -> None:
         """The bot's chart once its account was read, else why there is none."""
