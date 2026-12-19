@@ -55,3 +55,6 @@ class FakeMarketMetadataProvider(IMarketMetadataProvider):
 
     def refresh(self) -> None:
         self.refreshes += 1
+
+    def listed_symbols(self) -> tuple[str, ...]:
+        return tuple(sorted(self._catalog))

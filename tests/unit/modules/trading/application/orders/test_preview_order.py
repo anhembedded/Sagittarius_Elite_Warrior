@@ -54,6 +54,9 @@ class _StaticMetadataProvider(IMarketMetadataProvider):
     def refresh(self) -> None:
         raise NotImplementedError("Not exercised by this fake's tests.")
 
+    def listed_symbols(self) -> tuple[str, ...]:
+        return tuple(sorted(self._catalog))
+
 
 def _btcusdt_metadata(market_step_size: Decimal | None = None) -> SymbolOrderMetadata:
     return SymbolOrderMetadata(

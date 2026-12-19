@@ -48,3 +48,13 @@ class IMarketMetadataProvider(ABC):
         """@brief Unconditionally re-fetches the whole symbol catalog from
         the exchange and repopulates the cache.
         @throws SymbolRulesUnavailableError The catalog could not be fetched."""
+
+    @abstractmethod
+    def listed_symbols(self) -> tuple[str, ...]:
+        """@brief The symbols the venue lists as tradeable, upper-cased, de-duplicated and
+        sorted, as the last fetch of the catalog said (`EPIC-047J`).
+        @details The same `exchangeInfo` answer `refresh()` reads, so asking costs no request: the
+        host publishes it for the VPS tab's picker. "Tradeable" is the one rule of
+        `tradeable_listing.py`, shared with the Bots tab's own list.
+        @throws SymbolRulesUnavailableError No catalog has been fetched yet: an unread list is never
+        answered as an empty one."""

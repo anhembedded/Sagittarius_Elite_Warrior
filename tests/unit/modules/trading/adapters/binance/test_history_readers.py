@@ -162,6 +162,9 @@ class _Catalog(IMarketMetadataProvider):
         for symbol in self._listed:
             self.cache.put(_listed(symbol))
 
+    def listed_symbols(self) -> tuple[str, ...]:
+        return tuple(sorted(self._listed))
+
 
 def _spot(
     client: Any, catalog: _Catalog | None = None, offset_ms: int = 0
