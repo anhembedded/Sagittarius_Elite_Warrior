@@ -739,7 +739,7 @@ sequenceDiagram
     Host->>F: write when a list changed, and at the 30 s heartbeat
     B->>F: look every 0.5 s
     B-->>W: snapshot and events of kind symbols
-    UI->>Pool: SymbolListReader.load(venue) on the first open of the picker
+    UI->>Pool: SymbolListReader.load(venue) on the first open of the picker, and again on an open once the list is a day old
     Pool->>W: RemoteSymbolCatalog.list_symbols(venue)
     alt file live and the venue read
         W-->>Pool: VenueSymbolList(symbols, read_at)
@@ -753,7 +753,8 @@ sequenceDiagram
 The exchange is asked once a day by the host, never by the desktop. A list is at most as old as the host's last static read
 (24 h by `STATIC_EVERY_S`, brought forward at most every `ASKED_STATIC_MIN_S` when a bot is asked for); a symbol listed in the
 last hours is missing until then, and the host re-reads a symbol's status at Start (`SymbolStatusGate`), so a stale list cannot
-start a bot on a delisted one. The picker's refresh button re-reads the host's last list; it asks no one anything. The first
+start a bot on a delisted one. The picker's refresh button re-reads the host's last list; it asks no one anything. The reader asks again on an open once a venue's list is `LIST_MAX_AGE_S` (one day) old; the old list stays shown
+while the new one is read and stays if that read fails. The first
 Connect read of a bot created here takes the path of `BUG-281` above (`refresh-facts` on the first read, again each tick only
 while the host reports it not read).
 

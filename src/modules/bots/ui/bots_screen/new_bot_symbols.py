@@ -85,6 +85,7 @@ class NewBotSymbols(QObject):
             cause=_CATALOG_CAUSE,
             scope=BOTS_ROUTE,
             max_age_s=LIST_MAX_AGE_S,
+            clock=lambda: self._now().timestamp(),
             parent=self,
         )
         self._reader.ready.connect(self.catalog_ready)

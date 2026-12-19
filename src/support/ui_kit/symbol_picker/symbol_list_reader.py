@@ -8,7 +8,8 @@ The key is whatever the list depends on (a market); each key is read once and
 kept, and a failed read is told through the `INotifier` with a Retry and
 asked again on the next `load`. A reader given `max_age_s` asks again, on the
 next `load`, for a list older than that; the old list stays shown until the new
-one arrives, and stays if the new read fails.
+one arrives, and stays if the new read fails. The age runs on a monotonic clock, which
+can stand still while a computer sleeps on some platforms: a sleep may delay the re-read, never skip it for good.
 
 Support imports no module, so the read itself is the caller's callable.
 """

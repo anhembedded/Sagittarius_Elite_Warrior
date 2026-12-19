@@ -39,11 +39,13 @@ class _Source:
         return self.lists[min(self.reads - 1, len(self.lists) - 1)]
 
 
-def _reader(src: _Source, max_age_s: float | None, qapp) -> SymbolListReader[str]:
+def _reader(
+    src: _Source, max_age_s: float | None, qapp, notifier=None
+) -> SymbolListReader[str]:
     return SymbolListReader(
         src.read,
         _InlinePool(),
-        RecordingNotifier(),
+        notifier or RecordingNotifier(),
         cause="t.symbols",
         scope="t",
         max_age_s=max_age_s,
@@ -72,12 +74,17 @@ def test_a_list_older_than_the_bound_is_read_again(qapp):
 
 def test_a_failed_refresh_keeps_the_old_list(qapp):
     src = _Source()
-    reader = _reader(src, DAY, qapp)
+    notifier = RecordingNotifier()
+    reader = _reader(src, DAY, qapp, notifier)
     reader.load("v", "h")
     src.now = DAY + 1
     src.fail = True
     reader.load("v", "h")
     assert list(reader.symbols("v")) == ["BTCUSDT"]
+    assert len(notifier.failures) == 1
+    src.fail = False
+    reader.load("v", "h")
+    assert src.reads == 3
 
 
 def test_without_a_bound_a_list_is_read_once(qapp):
