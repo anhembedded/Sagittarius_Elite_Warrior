@@ -141,6 +141,9 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
             if item.bot.definition.venue in enabled
         )
 
+    def venues(self) -> tuple[TradingVenue, ...]:
+        return self._contexts.enabled()
+
     def refresh(self, bot_id: str, scope: RefreshScope) -> RefreshOutcome:
         try:
             bot = self._store.load(BotId(bot_id)).bot

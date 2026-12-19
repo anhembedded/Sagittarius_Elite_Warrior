@@ -5,6 +5,7 @@ from __future__ import annotations
 from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_work import (
     ASKED_STATIC_MIN_S,
     CANDLES_EVERY_S,
+    STARTUP_GRACE_S,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.i_facts_refresh_requests import (
     ON_DEMAND_MIN_INTERVAL_S,
@@ -157,14 +158,16 @@ def test_the_candles_are_charged_their_estimate_though_the_header_never_sees_the
     assert after[0] - candles[0][0] >= 50 / 72 * 60 - 1.5
 
 
-def test_a_host_holding_only_a_draft_publishes_the_venues_symbol_rules_when_that_draft_is_asked_for() -> (
+def test_a_host_holding_only_a_draft_publishes_the_venues_symbol_rules_and_an_ask_adds_no_second_read() -> (
     None
 ):
-    """`BUG-281`: the symbol rules ride the venue's static read, scheduled only for a venue with an exposed bot, and
-    the VPS tab's Connect step needs them: asking for the draft must bring that read forward."""
+    """`BUG-281`: the symbol rules ride the venue's static read and the VPS tab's Connect step needs them. Before
+    `EPIC-047J` only an ask scheduled that read for a draft-only host; now every enabled venue has it at its startup
+    grace, so the rules are there before anyone asks, and an ask soon after reads the draft's facts but not the
+    venue's static info again (the ask-forward rule itself: the two tests below)."""
     clock, _venue, source, refresher = _booted(bots=0, at_rest=("draft001",))
-    drive(refresher, clock, 300)
-    assert source.reads_of("static") == 0
+    drive(refresher, clock, STARTUP_GRACE_S * 2)
+    assert source.reads_of("static") == 1
 
     refresher.request("draft001")
     drive(refresher, clock, 200)

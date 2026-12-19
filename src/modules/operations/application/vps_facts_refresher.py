@@ -168,7 +168,7 @@ class FactsRefresher(IFactsRefreshRequests):
         spacing = self._spacing(len(exposed))
         for index, target in enumerate(newcomers):
             self._slots[target.bot_id] = Slot(now + STARTUP_GRACE_S + index * spacing)
-        for venue in {t.venue for t in exposed}:
+        for venue in {t.venue for t in exposed} | set(self._source.venues()):
             self._static_due.setdefault(venue, now + STARTUP_GRACE_S)
 
     def _next_job(self, targets: dict[str, RefreshTarget], now: float) -> Job | None:
@@ -207,11 +207,12 @@ class FactsRefresher(IFactsRefreshRequests):
             self._ask_for_the_rules(self._targets[bot_id].venue, now)
 
     def _ask_for_the_rules(self, venue: TradingVenue, now: float) -> None:
-        """The symbol rules the VPS tab's Connect step needs are read by the venue's static read, which `_sync`
-        schedules only for a venue with an exposed bot: a host holding only DRAFTs on a venue would never publish
-        them, and an asked bot would stay "not read" (`BUG-281`). Asking for a bot brings the venue's static read
-        forward, unless one ran in the last `ASKED_STATIC_MIN_S`: a symbol added just after it waits for the next
-        ask past that time. The ceiling bounds the read like any other."""
+        """The symbol rules the VPS tab's Connect step needs are read by the venue's static read. `_sync` schedules
+        it for every enabled venue (`EPIC-047J`: the list of the venue's symbols exists before its first bot), but
+        at its first due time, a startup grace away: an asked bot would stay "not read" until then (`BUG-281`).
+        Asking for a bot brings the venue's static read forward, unless one ran in the last `ASKED_STATIC_MIN_S`: a
+        symbol added just after it waits for the next ask past that time. The ceiling bounds the read like any
+        other."""
         due = self._static_due.get(venue)
         if due is None or (
             due > now and due - STATIC_EVERY_S <= now - ASKED_STATIC_MIN_S
