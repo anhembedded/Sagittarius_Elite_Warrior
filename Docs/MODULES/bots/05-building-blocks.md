@@ -572,7 +572,7 @@ symbol list, which the desktop may not read from Binance in this tab (decision r
   `HostWorld.venue_symbols` with the file's liveness (`symbols_file`).
 - **A port by venue.** `bots/contracts/i_venue_symbol_catalog.py` → `IVenueSymbolCatalog`, `VenueSymbolList` (the symbols and
   when the host read them). `ui/bots_screen/new_bot_symbols.py` → `NewBotSymbols` reads it, one list per venue, off the UI
-  thread (`SymbolListReader`), and `listed_note` says the list's age; `new_bot_dialog.py` → `NewBotDialog` shows it under the
+  thread (`SymbolListReader`, which reads a list again once it is `LIST_MAX_AGE_S`, a day, old), and `listed_note` says the list's age; `new_bot_dialog.py` → `NewBotDialog` shows it under the
   Symbol row and drops a chosen symbol the new venue does not list. The Bots tab binds
   `adapters/bots_venue_symbol_catalog.py` → `BotsVenueSymbolCatalog` (over `ISymbolCatalog`, behaviour unchanged); the VPS tab
   gets `adapters/remote_host/remote_symbol_catalog.py` → `RemoteSymbolCatalog` through `IVpsTab.symbols`

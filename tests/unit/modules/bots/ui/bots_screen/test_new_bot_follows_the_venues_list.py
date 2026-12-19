@@ -125,3 +125,23 @@ def test_the_dialog_says_how_long_ago_the_host_read_the_list(qtbot) -> None:
     dialog.symbol.click()
 
     assert dialog.symbols_note.text() == "Symbols as the host read them 3 h ago."
+
+
+def test_the_picker_reads_a_venues_list_again_once_it_is_a_day_old(qapp) -> None:
+    clock = [NOW]
+    catalog = _HostsLists()
+    symbols = NewBotSymbols(
+        catalog,
+        _InlinePool(),
+        SymbolPreferences(),
+        RecordingNotifier(),
+        now=lambda: clock[0],
+    )
+    symbols.use_venue(TESTNET)
+    symbols.load_catalog()
+    clock[0] = NOW + timedelta(hours=23)
+    symbols.load_catalog()
+    assert catalog.asked == [TESTNET]
+    clock[0] = NOW + timedelta(hours=25)
+    symbols.load_catalog()
+    assert catalog.asked == [TESTNET, TESTNET]
