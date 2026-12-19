@@ -240,7 +240,7 @@ screen. The parts, from the screen outward:
   that venue and symbol (`remote_requests.py` → `refresh_request_of`; `RemoteCommandDispatcher._asking_the_host_to_read`)
   and putting the host's own sentence in `host_said`; the Connect step words it (`connect_failure_words.py` →
   `host_not_read_cause`, `HOST_NOT_READ_STATE`) with Retry. The Connect read is the one door that asks: its first
-  read of a bot, Retry and its 60 s timer.
+  read of a bot, Retry and its 60 s timer (a bot that stays unread is asked again at each tick: the price of a query that acts on the host, once per read). The ask is a read-only action (`core/contracts/host_control.py` → `READ_ONLY_ACTIONS`): `shell/vps_link/link_host_control.py` → `LinkHostControl._lost` does not record it as unanswered, so a lost ask never locks the bot's later commands.
 - `bots/adapters/remote_host/remote_requests.py` → `request_of`, `result_of`, `proposal_in` turn each command of
   the screen into the request the `bot` verb of the same name sends (the parity table of `EPIC-045D` is checked
   against it), and the host's reply into the screen's `BotCommandResult` in the host's own words. A Start that

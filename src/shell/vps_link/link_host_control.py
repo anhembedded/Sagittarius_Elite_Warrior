@@ -20,6 +20,7 @@ import secrets
 from collections.abc import Callable
 
 from Sagittarius_Elite_Warrior.src.core.contracts.host_control import (
+    READ_ONLY_ACTIONS,
     HostControlReply,
     HostControlRequest,
     HostControlStatus,
@@ -117,7 +118,8 @@ class LinkHostControl(IHostControl):
     def _lost(
         self, request_id: str, request: HostControlRequest, why: str
     ) -> HostControlReply:
-        self._unanswered.add(request_id, request)
+        if request.action not in READ_ONLY_ACTIONS:
+            self._unanswered.add(request_id, request)
         logger.warning(
             "[vps-command] %s on %s (request %s): %s with the command waiting; it was not sent again",
             request.action.value,

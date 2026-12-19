@@ -175,7 +175,7 @@ cause (`[vps-refresh]`). The on-demand verb is `bot refresh-facts <id>` (`core/c
 `HostControlAction.REFRESH_FACTS`): the host queues it and answers at once (`operations/application/refresh_facts_outcome.py`
 → `refresh_outcome`), at most once per 30 s per bot, counted inside the ceiling. The VPS tab's Connect step sends it for a bot the host has not
 read (`BUG-281`), and an asked bot also brings its venue's static read (the symbol rules) forward
-(`FactsRefresher._ask_for_the_rules`): the schedule creates that read only for a venue with an exposed bot, so a host
+unless one ran in the last 300 s (`FactsRefresher._ask_for_the_rules`, `ASKED_STATIC_MIN_S`): the schedule creates that read only for a venue with an exposed bot, so a host
 holding only DRAFTs would otherwise never publish the rules the Connect step needs.
 
 **What it cannot do.** The `market_data` REST client does not pass `ExchangeCallPolicy`, so a candle backfill would not be

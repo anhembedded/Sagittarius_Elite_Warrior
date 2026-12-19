@@ -33,6 +33,9 @@ STARTUP_GRACE_S = 20.0
 BETWEEN_READS_S = 0.5
 #: The static exchange info is read again this often (decision record D4: once at start, then daily).
 STATIC_EVERY_S = 24 * 3600.0
+#: An asked-for bot brings its venue's static read forward only when the last one is older than this (`BUG-281`),
+#: so N bots asked on one venue cost one read of the symbol rules (exchange info), not N.
+ASKED_STATIC_MIN_S = 300.0
 MIN_SPACING_S = 1.0
 
 SCOPE_OF: dict[ReadKind, RefreshScope] = {

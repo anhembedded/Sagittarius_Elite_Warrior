@@ -9,6 +9,8 @@ host's `bot refresh-facts` verb receives.
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 from Sagittarius_Elite_Warrior.src.core.contracts.host_control import (
     HostControlAction,
@@ -18,6 +20,9 @@ from Sagittarius_Elite_Warrior.src.core.contracts.host_control import (
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_venue_connection import (
     GetVenueConnectionQuery,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.use_cases.start_bot import (
+    StartBotCommand,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.connect_failure_words import (
     HOST_NOT_READ_STATE,
@@ -30,6 +35,7 @@ from Sagittarius_Elite_Warrior.tests.unit.shell.vps_link.dispatcher_world import
     BTC,
     ETH,
     QUEUED,
+    BlockingDoor,
     a_host_that_has_not_read_the_draft,
     ask,
     build_dispatcher,
@@ -140,3 +146,29 @@ def test_a_link_that_is_down_asks_nothing_and_still_does_not_blame_the_exchange(
     assert isinstance(failure, HostNotRead)
     assert failure.host_said == ""
     assert "unreachable" not in host_not_read_cause(failure)
+
+
+def test_an_ask_lost_with_the_link_does_not_lock_the_bots_later_commands() -> None:
+    """Review round 1 of the fix: a refresh is a read, so losing its answer leaves nothing unknown to reconcile."""
+    host = a_host_that_has_not_read_the_draft()
+    door = BlockingDoor()
+    host.door = door
+    tab = VpsTabWorld(host).start()
+    dispatcher, _ = build_dispatcher(tab)
+    asker = threading.Thread(target=lambda: _connect(dispatcher))
+    asker.start()
+    assert door.arrived.wait(timeout=5)
+
+    tab.cut()
+    asker.join(timeout=10)
+    tab.wait_up()
+    door.release.set()
+    started = dispatcher.dispatch(StartBotCommand, StartBotCommand(ETH.bot_id))
+    tab.stop()
+
+    assert tab.unanswered.entries() == ()
+    assert [sent[1].action for sent in door.sent] == [
+        HostControlAction.REFRESH_FACTS,
+        HostControlAction.START,
+    ]
+    assert started.accepted  # type: ignore[attr-defined]

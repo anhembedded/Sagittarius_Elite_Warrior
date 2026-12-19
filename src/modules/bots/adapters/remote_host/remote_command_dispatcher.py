@@ -134,7 +134,13 @@ class RemoteCommandDispatcher(ICommandDispatcher):
         The tab reads no exchange, so a bot the host's schedule does not reach (a DRAFT has no exposure) stays
         unread until someone asks. The Connect step is the one door that asks, on its first read, on Retry and on
         its timer, so the ask is made here, once per such read, and the host's own sentence rides back in the
-        answer. A host that is down is not asked: the command would be refused in words anyway."""
+        answer. A host that is down is not asked: the command would be refused in words anyway.
+
+        A price knowingly paid: a query that acts on the host, once per such read, so a bot that stays unread is
+        asked again at each of the step's 60 s ticks (one request, one INFO line; the host answers "already fresh"
+        inside 30 s of a read). A read-only ask is never recorded as unanswered when it is lost
+        (`READ_ONLY_ACTIONS`) and does not take the bot's one-command-at-a-time claim: it changes nothing, so it can
+        neither be applied twice nor make a command wait."""
         if not (isinstance(answer, HostNotRead) and current.connected):
             return answer
         request = refresh_request_of(query, {bot.bot_id: bot for bot in current.bots})

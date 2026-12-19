@@ -50,6 +50,7 @@ from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_re
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_work import (
     ASKED_ROUND,
+    ASKED_STATIC_MIN_S,
     BETWEEN_READS_S,
     CANDLES_EVERY_S,
     IDLE_S,
@@ -209,9 +210,12 @@ class FactsRefresher(IFactsRefreshRequests):
         """The symbol rules the VPS tab's Connect step needs are read by the venue's static read, which `_sync`
         schedules only for a venue with an exposed bot: a host holding only DRAFTs on a venue would never publish
         them, and an asked bot would stay "not read" (`BUG-281`). Asking for a bot brings the venue's static read
-        forward, once; the ceiling and the 30 s per bot bound it like any read."""
+        forward, unless one ran in the last `ASKED_STATIC_MIN_S`: a symbol added just after it waits for the next
+        ask past that time. The ceiling bounds the read like any other."""
         due = self._static_due.get(venue)
-        if due is None or due > now:
+        if due is None or (
+            due > now and due - STATIC_EVERY_S <= now - ASKED_STATIC_MIN_S
+        ):
             self._static_due[venue] = now
 
     def _round_of(self, slot: Slot) -> list[ReadKind]:
