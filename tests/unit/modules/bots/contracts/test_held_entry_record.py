@@ -108,3 +108,11 @@ def test_the_helpers_the_keeper_advances_the_record_with() -> None:
     assert resting.placed_at == later and resting.unread_reads == 0
     assert _record().read_none_after_window().none_reads_after_window == 1
     assert _record().reconstruction_done().reconstruction_tried is True
+
+
+def test_an_order_that_is_seen_again_starts_the_search_over() -> None:
+    lost = _record(
+        unread_reads=2, none_reads_after_window=1, reconstruction_tried=True
+    ).order_seen()
+    assert (lost.unread_reads, lost.none_reads_after_window) == (0, 0)
+    assert lost.reconstruction_tried is False

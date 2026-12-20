@@ -125,9 +125,20 @@ class HeldEntryRecord:
         return replace(self, unread_reads=0)
 
     def acknowledged_at(self, now: datetime) -> HeldEntryRecord:
-        """The exchange holds the order: `RESTING`, placed `now`, the unread streak over."""
+        """The exchange holds the order: `RESTING`, placed `now`, the unread streak over and any
+        search for a vanished order forgotten."""
         return replace(
-            self.moved(HeldEntryEvent.ACKNOWLEDGED), placed_at=now, unread_reads=0
+            self.moved(HeldEntryEvent.ACKNOWLEDGED), placed_at=now
+        ).order_seen()
+
+    def order_seen(self) -> HeldEntryRecord:
+        """A read found the order: the unread streak, the reads of "no such order" and a
+        reconstruction in progress start over, so a later disappearance is judged afresh."""
+        return replace(
+            self,
+            unread_reads=0,
+            none_reads_after_window=0,
+            reconstruction_tried=False,
         )
 
     def read_none_after_window(self) -> HeldEntryRecord:

@@ -87,11 +87,12 @@ class HeldEntryEvidence:
     nothing readable."""
 
     kind: EvidenceKind
+    #: The cumulative executed quantity the exchange reported with `status`. There is no default,
+    #: here or in the helpers: an omitted zero would turn a partly filled `EXPIRED` order into a
+    #: replacement (review). Evidence that carries no order (unread, duplicate) says zero.
+    executed: Decimal
     #: The order's status; `None` on a status read means the exchange holds no such order.
     status: OrderStatus | None = None
-    #: The cumulative executed quantity the exchange reported with `status`. There is no default:
-    #: an omitted zero would turn a partly filled `EXPIRED` order into a replacement (review).
-    executed: Decimal = Decimal(0)
 
     def __post_init__(self) -> None:
         if self.kind is EvidenceKind.STREAM_EVENT and self.status is None:
@@ -113,27 +114,27 @@ def stream_event(
     status: OrderStatus, executed: Decimal = Decimal(0)
 ) -> HeldEntryEvidence:
     """A user-stream event for the order."""
-    return HeldEntryEvidence(EvidenceKind.STREAM_EVENT, status, executed)
+    return HeldEntryEvidence(EvidenceKind.STREAM_EVENT, executed, status)
 
 
 def status_read(status: OrderStatus, executed: Decimal) -> HeldEntryEvidence:
     """The exchange's answer to a read by client id, with the executed quantity it reports."""
-    return HeldEntryEvidence(EvidenceKind.STATUS_READ, status, executed)
+    return HeldEntryEvidence(EvidenceKind.STATUS_READ, executed, status)
 
 
 def no_such_order() -> HeldEntryEvidence:
     """The exchange answered that it holds no order under the id."""
-    return HeldEntryEvidence(EvidenceKind.STATUS_READ, None)
+    return HeldEntryEvidence(EvidenceKind.STATUS_READ, Decimal(0))
 
 
 def unread() -> HeldEntryEvidence:
     """The exchange could not be asked (an error, a rate limit, a closed weight gate)."""
-    return HeldEntryEvidence(EvidenceKind.UNREAD)
+    return HeldEntryEvidence(EvidenceKind.UNREAD, Decimal(0))
 
 
 def duplicate_refused() -> HeldEntryEvidence:
     """A resend was refused as a duplicate: the first order stands."""
-    return HeldEntryEvidence(EvidenceKind.DUPLICATE_REFUSED)
+    return HeldEntryEvidence(EvidenceKind.DUPLICATE_REFUSED, Decimal(0))
 
 
 def held_entry_verdict(
