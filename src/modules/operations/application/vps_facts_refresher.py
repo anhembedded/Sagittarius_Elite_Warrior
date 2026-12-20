@@ -7,9 +7,7 @@ ledger or unmeasured venue holds the whole venue with no burst. Failure keeps th
 and logs once per cause. Rounds: `FACTS`, and every `fills_every_rounds`-th round (or an asked refresh)
 adds `CANDLES`, `PLANNER`, `FILLS`.
 
-@par Threads
-`step` runs on the worker only. `request` is called from the control poller's thread and touches
-the queue and the last-read memory under `_state.lock`; it never reads the exchange.
+@par Threads: `step` runs on the worker only; `request` runs on the control poller under `_state.lock`, dropping it to call `targets()` (store read) when absent from `_state.known`.
 """
 
 from __future__ import annotations
@@ -109,8 +107,13 @@ class FactsRefresher(IFactsRefreshRequests):
         if not self._settings.refresh_enabled:
             return RefreshRequestAnswer(RefreshRequestVerdict.OFF)
         with self._state.lock:
-            if bot_id not in self._state.known:
-                return RefreshRequestAnswer(RefreshRequestVerdict.UNKNOWN_BOT)
+            unknown = bot_id not in self._state.known
+        # Ask the store directly rather than refusing a bot added since the worker's last step (BUG-282).
+        if unknown and not any(
+            target.bot_id == bot_id for target in self._source.targets()
+        ):
+            return RefreshRequestAnswer(RefreshRequestVerdict.UNKNOWN_BOT)
+        with self._state.lock:
             last = self._state.last_read.get(bot_id)
             if (
                 last is not None
