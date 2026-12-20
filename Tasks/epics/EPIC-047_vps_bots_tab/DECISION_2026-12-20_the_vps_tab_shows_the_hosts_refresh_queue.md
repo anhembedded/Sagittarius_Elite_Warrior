@@ -26,6 +26,19 @@
 
 About 2 min 34 s from the accepted ask to Connected, 2 min after the bot existed.
 
+**The host's journal (added the same day; host `nathan-vps`, local time, the desktop's clock about 4 s ahead):**
+
+| Host time | Line |
+| :--- | :--- |
+| 14:48:25.5 | `Created bot uc6bf3 … DRAFT`; `add on new-bot -> executed` |
+| 14:48:26.5, 14:48:29.5 | `refresh-facts uc6bf3 -> refused` (no bot has that id on an enabled venue) |
+| 14:48:51.5 | `refresh-facts uc6bf3 -> executed` (QUEUED) |
+| 14:49:51.6 | executed again, 60 s later (the tab's tick) |
+| 14:50:05.6, 14:50:09.6 | executed again (the tab asked twice more) |
+| 14:56:57.9 | the only `[vps-refresh]` line: `50 reads for the tab spent 2255 weight since the last line` |
+
+What it **proves**: (1) the refresher did not know the bot 4 s after it was stored; the lag is between 4 s and 26 s, not more precisely (no line says when the worker first listed it). (2) The tab was still asking, so the Connect step still read "the host has not read this bot yet", at 14:50:09, 78 s after QUEUED: the two-minute wait is real and not the tab's own delay. (3) The 60 s re-ask at 14:49:51 does **not** show that no read had been published: `ALREADY_FRESH` needs a facts read under 30 s old, and a read at ~14:48:52 would be 59 s old by then. (4) The round was still running at each re-ask, so `_asked.setdefault` kept one round: the repeated-round risk below did **not** happen here. What it does **not** prove: the 158 s to 14:51:29 is the time of the first read the owner *saw*; the banner shows the newer of the venue's account read and the bot's facts, and the account is read on its own 120 s cycle, so Connected may have come earlier than 14:51:29. The 2255-weight line has no time span: 2255 over 50 reads is 45 weight a read, but whether the budget was saturated needs the gap to the previous summary line (at 72 weight a minute, 2255 weight is at least 31 minutes of ceiling).
+
 **What is established (read at `master-warrior` `a7496d6f`; not run on the host).** Two separate mechanisms, not one:
 
 | # | Mechanism | Where | Proof |
@@ -43,12 +56,12 @@ About 2 min 34 s from the accepted ask to Connected, 2 min after the bot existed
 | FILLS | 30 | 25 s | **no** | ~98 s |
 | STATIC (symbol rules) | 5 | 4 s | yes | ~123 s |
 
-Connected needs the last of these: about **2 min** from the first read, plus read durations, plus the file publication (`HOST_READS_POLL_SECONDS` = 5, the host-facts file every `FACTS_POLL_SECONDS` = 2) and the tab's own tick (`REFRESH_MS` = 60 000 in `connect_step.py`). The owner's 154 s (14:48:55 to 14:51:29) lies on it. This is arithmetic on planning figures and a fit to one observation, **not a measurement**. Two of the five steps (CANDLES, FILLS, 55 of the ~100 weight and ~67 s) are not needed by Connect.
+Connected needs the last of these: about **2 min** from the first read, plus read durations, plus the file publication (`HOST_READS_POLL_SECONDS` = 5, the host-facts file every `FACTS_POLL_SECONDS` = 2) and the tab's own tick (`REFRESH_MS` = 60 000 in `connect_step.py`). The journal's bounds (still asking at +78 s, banner seen at +158 s) bracket it. This is arithmetic on planning figures and a fit to one observation, **not a measurement**. Two of the five steps (CANDLES, FILLS, 55 of the ~100 weight and ~67 s) are not needed by Connect.
 
 **Three more things the code shows and the incident does not prove:**
 1. Asked jobs go before static, account and scheduled reads (`_candidate`, `:186-188`), so each ask is a burst of four reads at the front of the queue, bounded only by the ceiling. Nothing tells the owner that is where the venue's weight went.
 2. A bot still "not read" after its round ended (rules missing: `_ask_for_the_rules` brings static forward only when the last one is older than `ASKED_STATIC_MIN_S` = 300 s) is asked again by the tab every 60 s and queues a whole new round each time (`request` → `pending` → `_take_requests`). Inferred, unobserved.
-3. The journal will not show the reads: `RefreshReport.read` writes a DEBUG line for a read that worked (`vps_refresh_report.py`), and `BUG-281`'s verification already noted the asked read leaves no INFO line. The host's own `state/host-reads.json` holds each read's `read_at`.
+3. The journal does not show the reads, as the owner's paste confirms (no per-read line for `uc6bf3`): `RefreshReport.read` writes a DEBUG line for a read that worked (`vps_refresh_report.py`), and `BUG-281`'s verification already noted the asked read leaves no INFO line. The host's own `state/host-reads.json` holds each read's `read_at`.
 
 **The queue is invisible today.** `RefreshReport` is a log-once filter, not a state; the worker's `_asked`, `Slot.queue`, `_deferred`, `VenueBudget.held_until` and the `WeightLedger` exist only in the worker thread's memory.
 
@@ -62,6 +75,7 @@ Connected needs the last of these: about **2 min** from the first read, plus rea
 | D2 | **DEV.** An asked round reads what the Connect step needs first, and the rest after: the symbol rules if the venue holds none for the bot's symbol, then FACTS, then PLANNER, then CANDLES and FILLS. A bot already queued is not queued again (one round at a time per bot, already so while the round runs; extend to "until Connected" only if D3's view shows the re-ask in §1 item 2). Calculated on the same figures: Connected about **40 s** after the ask instead of about **2 min** (to be measured) | 🔵 Proposed | Pending (owner) | New behaviour the design never promised (047H D4 promises a bounded weight and "at most one ask per 30 s", no time to Connected). It reorders the reads, spends no more weight, and touches no order or limit. Needs a host-side measurement before and after |
 | D3 | **DEV.** The host publishes the refresher's queue as `state/refresh-queue.json` (option B below), built by the worker at the end of each step from the lists it already holds and handed to a `DocumentPublisher` under a lock, like `RecordedVenueFacts` | 🔵 Proposed | Pending (owner) | A fifth published file; the worker does a little more per step (a copy of a few small lists). No new wire verb, no tab-to-host traffic |
 | D4 | **DEV.** The VPS tab gains a "Host reads" view (§3.2) over that file, and the Connect banner says in the host's words why the bot waits ("the host reads it after 2 reads, about 40 s") | 🔵 Proposed | Pending (owner) | Read-only; the tab asks for nothing new. Disabled with the reason while the link is down or the host publishes no queue (an older build) |
+| D5 | **DEV, small, before the rest.** Two INFO lines, per operation and not per read (`logging-rule.md` §4, §6): `[vps-refresh-known] bot uc6bf3 is known to the refresher, N s after it was stored`, and one per asked round when it ends, `[vps-refresh-asked] <bot>: queued <time>; facts +<s> s (<w> weight measured), candles +<s> s, planner +<s> s (waited <s> s: <ceiling|hold|gate>), fills +<s> s, rules +<s> s; done` (the shape, not figures). The summary line also says how many seconds it covers | 🔵 Proposed | Pending (owner) | Turns M1's duration and M2's timings and weights from inferred to measured on the next new bot, at the cost of two lines per new bot. Delivered inside 047L as its first step, or alone |
 
 D1 stands alone and can ship first. D3 and D4 are the owner's request. D2 is the owner's to choose after seeing D3's numbers; shipping D3 first would show the cost of the order on the real host without guessing.
 
@@ -160,7 +174,8 @@ A stock QtWidgets panel in the VPS tab, **Host reads**, reached from the host li
 | O1 | Fix BUG-282 now, alone and first (D1)? Recommended: yes — a real defect, small, independent | D1 | 2026-12-20 |
 | O2 | Build the queue file and the Host reads view (D3, D4) as recommended (option B)? | D3, D4 | 2026-12-20 |
 | O3 | Change the asked round's order (D2), after D3 has shown the real numbers, or now on the calculated ones? Recommended: after, so the change is measured, not assumed | D2 | 2026-12-20 |
-| O4 | May the host's journal or `state/host-reads.json`'s `read_at` fields for `uc6bf3` be pasted, to turn M1's duration and M2's timings from inferred to measured? Needed: `sudo journalctl -u sew-run --since "14:48" \| grep -iE "uc6bf3\|vps-refresh"` (the refusal audit lines) and the `read_at` of the bot's facts, planner and fills and of the symbol's rules in `/var/lib/sew/state/host-reads.json` (no balances needed) | proof only, not the decision | 2026-12-20 |
+| O4 | The journal is read (above). Still wanted, to turn M2 from inferred to measured: the `read_at` of the bot's facts, planner and fills and of the symbol's rules in `/var/lib/sew/state/host-reads.json` (no balances needed), and the timestamps of the two `[vps-refresh-summary]` lines before 14:56:57 (the budget's saturation) | proof only, not the decision | 2026-12-20 |
+| O5 | Add the two log lines of D5 first (recommended: yes, so the next new bot settles what this journal cannot) | D5 | 2026-12-20 |
 
 ## 5. Alternatives considered
 - **Tab-side retry of a refused ask (instead of D1).** Hides M1 for the tab only; the CLI verb and any future caller keep the wrong refusal. A symptom patch (P6).
@@ -176,5 +191,6 @@ A stock QtWidgets panel in the VPS tab, **Host reads**, reached from the host li
 | D1 | [BUG-282](../../bug_report/incomplete/BUG-282_the_host_refuses_refresh_facts_for_a_bot_it_has_just_created_as_an_unknown_bot.md) | Not started | Not yet verified |
 | D2 | [EPIC-047N](incomplete/EPIC-047N_an_asked_round_reads_what_the_connect_step_needs_first.md) | Not started (Draft) | Not yet verified |
 | D3 | [EPIC-047L](incomplete/EPIC-047L_the_host_publishes_its_refresh_queue.md) | Not started (Draft) | Not yet verified |
+| D5 | [EPIC-047L](incomplete/EPIC-047L_the_host_publishes_its_refresh_queue.md) step 0 | Not started (Draft) | Not yet verified |
 | D4 | [EPIC-047M](incomplete/EPIC-047M_the_vps_tab_shows_the_hosts_refresh_queue.md) | Not started (Draft) | Not yet verified |
 | Design | [EPIC-047K](incomplete/EPIC-047K_design_the_vps_tab_shows_the_hosts_refresh_queue.md) | Done as far as the owner's answer; waits on it | this record |

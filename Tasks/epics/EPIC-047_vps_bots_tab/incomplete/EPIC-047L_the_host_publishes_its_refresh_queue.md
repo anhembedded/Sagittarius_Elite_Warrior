@@ -55,6 +55,7 @@ Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047
 ### 4.2 Plan
 | Step | Target (path and symbol) | Action | Expected result |
 | :--- | :--- | :--- | :--- |
+| 0 | `vps_facts_refresher.py` → `_sync`, `_settle`; `vps_refresh_report.py` → `RefreshReport` | the two INFO lines of decision D5 (`[vps-refresh-known]`, `[vps-refresh-asked]`) and the summary's span; `python3 scripts/render_log_templates.py --write` | the next new bot's journal shows its lag, its read times and weights |
 | 1 | `vps_facts_refresher.py` → `_candidate` | extract the order into `ordered_jobs` | behaviour unchanged, tests green |
 | 2 | the contract and the view | build `RefreshQueueView` at the end of `step` | an immutable value |
 | 3 | `vps_feed_bindings.py` | a `DocumentPublisher` for it | file appears |
