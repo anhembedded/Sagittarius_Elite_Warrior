@@ -110,10 +110,9 @@ class HeldEntryEvidence:
             )
 
 
-def stream_event(
-    status: OrderStatus, executed: Decimal = Decimal(0)
-) -> HeldEntryEvidence:
-    """A user-stream event for the order."""
+def stream_event(status: OrderStatus, executed: Decimal) -> HeldEntryEvidence:
+    """A user-stream event for the order, with the cumulative executed quantity it reports (no
+    default: an omitted zero would turn a partly filled expiry into a replacement)."""
     return HeldEntryEvidence(EvidenceKind.STREAM_EVENT, executed, status)
 
 

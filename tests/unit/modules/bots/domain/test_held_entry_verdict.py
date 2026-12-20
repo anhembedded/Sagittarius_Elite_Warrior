@@ -486,3 +486,11 @@ def test_a_partly_filled_order_that_expires_is_held_not_replaced() -> None:
     record = _record(S.RESTING, placed_at=SENT)
     action = held_entry_verdict(record, status_read(O.EXPIRED, HALF), _at(500), TIMING)
     assert action is A.HOLD_WHAT_FILLED
+
+
+def test_a_partly_filled_order_that_the_stream_says_expired_is_held_not_replaced() -> (
+    None
+):
+    record = _record(S.RESTING, placed_at=SENT)
+    action = held_entry_verdict(record, stream_event(O.EXPIRED, HALF), _at(99), TIMING)
+    assert action is A.HOLD_WHAT_FILLED
