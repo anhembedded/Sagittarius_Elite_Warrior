@@ -166,7 +166,7 @@ class FactsRefresher(IFactsRefreshRequests):
             del self._slots[gone]
             self._report.forget(gone)
         newcomers = [t for t in exposed if t.bot_id not in self._slots]
-        spacing = self._spacing(len(exposed))
+        spacing = slot_spacing_s(self._settings.refresh_interval_s, len(exposed))
         for index, target in enumerate(newcomers):
             self._slots[target.bot_id] = Slot(now + STARTUP_GRACE_S + index * spacing)
         for venue in {t.venue for t in exposed} | set(self._source.venues()):
@@ -391,9 +391,6 @@ class FactsRefresher(IFactsRefreshRequests):
     def _hold_unmeasured(self, venue: TradingVenue, now: float) -> None:
         self._report.unmeasured(venue)
         self._hold(venue, IDLE_S * 12, "unmeasured", now)
-
-    def _spacing(self, count: int) -> float:
-        return slot_spacing_s(self._settings.refresh_interval_s, count)
 
     def _sleep_until_next_due(self, now: float) -> float:
         return sleep_until_next_due(
