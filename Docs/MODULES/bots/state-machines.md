@@ -58,6 +58,7 @@ the reconcile decides the next state, not the click.
 | `RECOVERING` | `halt` | `HALTED` |
 | `RECOVERING` | `fault` | `ERROR` |
 | `RECOVERING` | `app_restart` | `RECOVERING` (stays) |
+| `RECOVERING` | `entry_filled` | `STARTING` |
 | `HALTED` | `resume` | `STARTING` |
 | `HALTED` | `stop` | `STOPPING` |
 | `HALTED` | `switch_off` | `HALTED` (stays) |
@@ -77,6 +78,7 @@ the reconcile decides the next state, not the click.
 | `AWAITING_RANGE` | `halt` | `HALTED` |
 | `AWAITING_RANGE` | `switch_off` | `HALTED` |
 | `AWAITING_RANGE` | `fault` | `ERROR` |
+| `AWAITING_RANGE` | `entry_filled` | `STARTING` |
 | `AWAITING_RANGE` | `app_restart` | `RECOVERING` |
 | `STOPPING` | `stop` | `STOPPING` (stays) |
 | `STOPPING` | `stop_confirmed` | `STOPPED` |

@@ -41,6 +41,10 @@ the range, when `range_entered` takes it through STARTING to lay its ladder like
 Its events and why each row is there: ADR 044 §2.1 (`Tasks/epics/EPIC-044_grid_waits_for_the_range/`).
 A restart answers it with RECOVERING, which `may_hold_exposure` knows holds nothing.
 
+`entry_filled` **(added by `EPIC-049C`)** is a held entry order filling completely while the bot
+waits (`AWAITING_RANGE`) or is recovering: it takes the bot to STARTING, whose held-opening start
+lays the ladder over the holding without a market opening (decision D11). Nothing sends it yet.
+
 `halt` also answers a quiet price feed (`EPIC-035A`, `PRICE_FEED_STALE`), which
 can be heard in any state that holds or lays orders: STARTING and RECOVERING
 gained the cell for it, RUNNING and PAUSED already had it. STOPPING has one but
@@ -92,6 +96,7 @@ class BotLifecycleEvent(str, Enum):
     PRICE_OUTSIDE_RANGE = "price_outside_range"
     RANGE_ENTERED = "range_entered"
     ENTRY_REFUSED = "entry_refused"
+    ENTRY_FILLED = "entry_filled"
 
 
 class BotLifecycleTarget(str, Enum):
@@ -161,6 +166,10 @@ BOT_LIFECYCLE_TRANSITIONS: dict[
     (_S.RECOVERING, _E.HALT): _S.HALTED,
     (_S.RECOVERING, _E.FAULT): _S.ERROR,
     (_S.RECOVERING, _E.APP_RESTART): _S.RECOVERING,
+    # `EPIC-049`, D11: the reconcile found the held entry filled while the host was down; the
+    # cell is taken inside the reconcile, after the lease, the budget and the explained
+    # exposure, and replaces `reconcile_ok` for this outcome.
+    (_S.RECOVERING, _E.ENTRY_FILLED): _S.STARTING,
     # --- HALTED --- (resume re-plans and asks again, D13)
     (_S.HALTED, _E.RESUME): _S.STARTING,
     (_S.HALTED, _E.STOP): _S.STOPPING,
@@ -190,6 +199,10 @@ BOT_LIFECYCLE_TRANSITIONS: dict[
     (_S.AWAITING_RANGE, _E.HALT): _S.HALTED,
     (_S.AWAITING_RANGE, _E.SWITCH_OFF): _S.HALTED,
     (_S.AWAITING_RANGE, _E.FAULT): _S.ERROR,
+    # `EPIC-049`, D11: the entry order the bot held on the exchange filled completely with the
+    # price inside the range: the same road as `range_entered`, with no market opening (the
+    # held-opening start). A fill below the range raises nothing (D18).
+    (_S.AWAITING_RANGE, _E.ENTRY_FILLED): _S.STARTING,
     # A restart closes the order session and drops the lease: the reconcile proves the
     # exchange holds nothing for the bot before it waits again (D9).
     (_S.AWAITING_RANGE, _E.APP_RESTART): _S.RECOVERING,
