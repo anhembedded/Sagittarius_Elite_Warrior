@@ -211,6 +211,7 @@ class GridExecutor(IBotExecutor):
             self._covered_wait,
             exits_on_mark=exposure.exit_marks is not None,
         )
+        held.after_the_ladder_is_laid(self._prices.skip_the_range_exit_once)
         self._proposal: ResumeProposal | None = None
         self._halt_recovery = GridHaltRecovery(
             context,

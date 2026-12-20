@@ -13,6 +13,7 @@ unchanged. The Grid's opt-in is `EPIC-049E`'s last pull request.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
@@ -77,6 +78,10 @@ from Sagittarius_Elite_Warrior.src.modules.trading.contracts.owner_budget_regist
 )
 
 logger = logging.getLogger("App.Bots.HeldEntry")
+
+#: What of the executed quantity must be booked before a ladder is laid over it (a Spot buy's
+#: fee in base is at most 0.1 %).
+_BOOKED_AT_LEAST = Decimal("0.99")
 
 
 class GridHeldEntryHost(IHeldEntryHost):
@@ -157,6 +162,7 @@ class GridHeldEntry:
         self._housekeeping = GridHousekeeping(context)
         self._keeper: HeldEntryKeeper | None = None
         self._opening_fills = OpeningFillsBooking(context)
+        self._on_ladder_laid: Callable[[], None] = lambda: None
 
     @property
     def blocks_the_sampled_gate(self) -> bool:
@@ -235,8 +241,10 @@ class GridHeldEntry:
             return True
         if not self._status.read().trades:
             return True
-        self._opening_fills.book()
-        state.update(replace(state.runtime, held_entry=None))
+        record = state.runtime.held_entry
+        if record is None or not self._fill_is_booked(record):
+            return True
+        self._keeper_built().release()
         state.transition(BotLifecycleEvent.ENTRY_FILLED)
         logger.info(
             "Bot %s: the held entry filled and the price %s is inside the range; laying the "
@@ -247,7 +255,33 @@ class GridHeldEntry:
             context.base_asset,
         )
         self._start.run_held_opening(price)
+        if state.bot.state is BotLifecycleState.RUNNING:
+            self._on_ladder_laid()
         return True
+
+    def after_the_ladder_is_laid(self, act: Callable[[], None]) -> None:
+        """What to do once a ladder was laid over a held fill: the price reaction skips the
+        range-exit close's first beat, as it does for an entry the sampled gate made."""
+        self._on_ladder_laid = act
+
+    def _fill_is_booked(self, record: HeldEntryRecord) -> bool:
+        """The exchange says the order filled, but the run has to have counted it before a ladder
+        is sized to the holding: a ladder laid over an unbooked fill would be sized to the whole
+        capital again. The history is asked now; the stream may already have reported it. A Spot
+        buy pays its fee in base (at most 0.1 %), so what was booked is judged against 99 % of the
+        executed quantity, and a holding of zero never passes."""
+        self._opening_fills.book()
+        booked = self._context.state.runtime.inventory
+        if booked > 0 and booked >= record.executed * _BOOKED_AT_LEAST:
+            return True
+        logger.info(
+            "Bot %s: the held entry filled %s but the run has booked %s; the ladder waits for "
+            "the fill [opening-fills]",
+            self._context.state.bot_id,
+            record.executed,
+            booked,
+        )
+        return False
 
     def _settle_at_the_book_price(self) -> None:
         """After the keeper acted: if it just learned the fill, use the book price now."""

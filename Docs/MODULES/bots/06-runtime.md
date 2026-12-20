@@ -113,11 +113,13 @@ the record: `FILLED`, or an end with a quantity executed, is a *settled* fill (`
 a `PARTIAL` order may still fill, so no ladder is laid (decision D19). The bot holds exposure from the first fill:
 `may_hold_exposure(…, holds_fill=True)` (`BotRunState` reads it from the record), so the stop loss watches a bot that
 is still in `AWAITING_RANGE` (`_WATCHES_EXITS` names that state; `may_hold_exposure` decides), and the range-exit close
-never acts on it (O1b = A).
+never acts on it (O1b = A). The same rule subjects a waiting bot that holds a fill to the watches of a bot that holds
+one (`exposure_watched`): the stale-feed halt, the terms refresh, the key probe and the liquidation watch.
 
 `GridHeldEntry.settle(price)`, called with every price the waiting bot hears and after the keeper acted: outside the
-range the bot is left alone (D18); inside it, with the symbol trading, it books what the history holds, drops the
-record, takes `entry_filled` to `STARTING` and `GridStartSequence.run_held_opening` lays the Resume's ladder over what
+range the bot is left alone (D18); inside it, with the symbol trading, it books what the history holds and waits until the run has counted the fill (a holding of zero, or under 99 % of
+the executed quantity, never passes: a ladder over an unbooked fill would be sized to the whole capital again), then
+releases the record through the keeper, takes `entry_filled` to `STARTING` and `GridStartSequence.run_held_opening` lays the Resume's ladder over what
 it holds (`resume_plan`: SELLs sized to the holding, BUYs to the capital left), with **no market order**. A Stop in the
 wait already cancels every tagged order, the entry's included, and sells the holding (`GridStopSequence`).
 

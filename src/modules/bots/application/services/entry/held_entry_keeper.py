@@ -123,7 +123,7 @@ class HeldEntryKeeper:
         )
         if not self._save(record):
             # Record, then send (D7): an order must not stand on a record only memory holds.
-            self._drop()
+            self.release()
             self._host.tell(
                 HeldEntryNotice(
                     HeldEntryNoticeKind.FELL_BACK_REFUSED,
@@ -305,7 +305,7 @@ class HeldEntryKeeper:
         self, record: HeldEntryRecord, _: HeldEntryEvidence
     ) -> None:
         self._save(record.ended(HeldEntryEndCause.BOT_CANCELLED))
-        self._drop()
+        self.release()
 
     def _read_trades(self, record: HeldEntryRecord, _: HeldEntryEvidence) -> None:
         traded = self._exchange.traded_quantity(record.client_order_id, record.sent_at)
@@ -386,9 +386,11 @@ class HeldEntryKeeper:
             kind.value,
         )
         self._host.tell(HeldEntryNotice(kind, detail))
-        self._drop()
+        self.release()
 
-    def _drop(self) -> None:
+    def release(self) -> None:
+        """Drop the record: the order is proven gone with nothing filled, or the bot took over
+        what it bought."""
         self._record = None
         self._host.save_record(None)
 
