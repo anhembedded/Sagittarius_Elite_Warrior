@@ -39,9 +39,9 @@ gantt
     PR 047J New bot in the VPS tab        :active,  p10, after p9, 7d
 
     section Phase 3b - the host's read queue
-    047K design - the queue view           :active,  q1, 2026-12-20, 1d
-    PR 047L host publishes the queue      :         q2, after q1, 3d
-    PR 047M Host reads panel              :         q3, after q2, 3d
+    047K design - the queue view           :done,    q1, 2026-12-20, 1d
+    PR 047L host publishes the queue      :done,    q2, after q1, 1d
+    PR 047M Host reads panel              :done,    q3, after q2, 1d
     PR 047N asked round order             :         q4, after q2, 2d
 
     section Phase 4 - operation
@@ -65,9 +65,9 @@ gantt
 | EPIC-047G | [The runbook](completed/EPIC-047G_the_runbook_for_the_vps_link.md) | `claude/epic-047g-runbook-v2` | 🟢 | ✅ Done (2026-11-25) (owner runs pending) | 2026-11-25 |
 | EPIC-047I | [Design: the symbol list source for New bot in the VPS tab](completed/EPIC-047I_a_bot_is_designed_in_the_vps_tab_from_the_hosts_own_facts.md) | `claude/epic-047i-design` (PR #770) and the owner's answer | 🟢 | ✅ Done (2026-12-19) | 2026-12-19 |
 | EPIC-047J | [New bot in the VPS tab creates the bot on the host](incomplete/EPIC-047J_new_bot_in_the_vps_tab_creates_the_bot_on_the_host.md) | `claude/epic-047j-new-bot-in-vps-tab` (PR #772 merged) | 🟡 | 🟡 In progress — merged, the owner's real-host step pending | — |
-| EPIC-047K | [Design: the VPS tab shows the host's refresh queue](incomplete/EPIC-047K_design_the_vps_tab_shows_the_hosts_refresh_queue.md) | `claude/vps-refresh-queue-view` | 🟢 | 🟡 In review (the owner's answer) | 2026-12-20 |
-| EPIC-047L | [The host publishes its refresh queue](incomplete/EPIC-047L_the_host_publishes_its_refresh_queue.md) | not started | 🟡 | 🔵 Backlog (Draft) | |
-| EPIC-047M | [The VPS tab shows the host's refresh queue](incomplete/EPIC-047M_the_vps_tab_shows_the_hosts_refresh_queue.md) | not started | 🟢 | 🔵 Backlog (Draft) | |
+| EPIC-047K | [Design: the VPS tab shows the host's refresh queue](completed/EPIC-047K_design_the_vps_tab_shows_the_hosts_refresh_queue.md) | `claude/vps-refresh-queue-view` | 🟢 | ✅ Done (2026-12-20) | 2026-12-20 |
+| EPIC-047L | [The host publishes its refresh queue](completed/EPIC-047L_the_host_publishes_its_refresh_queue.md) | #792, #797 | 🟡 | ✅ Done (2026-12-20) | 2026-12-20 |
+| EPIC-047M | [The VPS tab shows the host's refresh queue](completed/EPIC-047M_the_vps_tab_shows_the_hosts_refresh_queue.md) | #798, `claude/epic-047-queue-bookkeeping` | 🟢 | ✅ Done (2026-12-20) | 2026-12-20 |
 | EPIC-047N | [An asked round reads what Connect needs first](incomplete/EPIC-047N_an_asked_round_reads_what_the_connect_step_needs_first.md) | not started | 🟡 | 🔵 Backlog (Draft) | |
 
 ---

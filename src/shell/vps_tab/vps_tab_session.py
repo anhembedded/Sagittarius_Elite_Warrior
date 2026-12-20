@@ -34,6 +34,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_log_chunk import (
     BotLogChunk,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_line import HostLine
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_world import HostWorld
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_kind_catalog import (
     IBotKindCatalog,
 )
@@ -192,6 +193,9 @@ class VpsTabSession(IVpsTab):
 
     def symbols(self) -> IVenueSymbolCatalog:
         return remote_symbol_catalog(self._world)
+
+    def host_world(self) -> HostWorld:
+        return self._world.current()
 
     def host_line(self) -> HostLine:
         if not self._started:

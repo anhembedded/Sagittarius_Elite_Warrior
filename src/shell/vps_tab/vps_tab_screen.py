@@ -47,6 +47,9 @@ _VIEW: Deferred[BaseView] = Deferred(
 _COMMANDS: Deferred[tuple[CommandContribution, ...]] = Deferred(
     f"{_BOTS_UI}.vps_command_ids:vps_commands"
 )
+_HOST_READS: Deferred[CommandContribution] = Deferred(
+    f"{_BOTS_UI}.host_reads.host_reads_command:host_reads_command"
+)
 _PRESENTER: Deferred[BasePresenter] = Deferred(
     "Sagittarius_Elite_Warrior.src.shell.vps_tab.vps_tab_builder:build_vps_presenter"
 )
@@ -63,5 +66,5 @@ def vps_bots_screen() -> ScreenContribution:
 
 
 def vps_bots_commands() -> tuple[CommandContribution, ...]:
-    """The Bots tab's commands, under the VPS tab's ids, in the VPS tab's mode."""
-    return _COMMANDS(VPS_BOTS_ROUTE)
+    """The Bots tab's commands, under the VPS tab's ids, in the VPS tab's mode, and the one the tab has of its own (Host reads)."""
+    return (*_COMMANDS(VPS_BOTS_ROUTE), _HOST_READS(VPS_BOTS_ROUTE))

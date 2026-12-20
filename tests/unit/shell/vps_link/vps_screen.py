@@ -16,6 +16,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_log_chunk import (
     BotLogChunk,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_line import HostLine
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_world import HostWorld
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_symbol_catalog import (
     IVenueSymbolCatalog,
 )
@@ -23,6 +24,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_vps_tab import IVpsT
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bots_dependencies import (
     BotsBackend,
     backend_for,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.host_reads.host_reads_command import (
+    host_reads_command,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.vps_command_ids import (
     vps_commands,
@@ -86,6 +90,9 @@ class TabOnTheWorld(IVpsTab):
             datetime.now(UTC),
         )
 
+    def host_world(self) -> HostWorld:
+        return self._tab.world.current()
+
     def bot_log(self, bot_id: str, since: int) -> BotLogChunk:
         return HostBotLog(self._tab.world).read(bot_id, since)
 
@@ -124,7 +131,7 @@ def open_vps_screen(
         qtbot,
         answers=answers,
         backend_of=backend_of,
-        commands_of=vps_commands,
+        commands_of=lambda route: (*vps_commands(route), host_reads_command(route)),
         route=VPS_ROUTE,
     )
     return VpsScreen(screen, screen.actions, holder[0], backends[0])

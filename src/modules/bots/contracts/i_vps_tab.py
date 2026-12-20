@@ -21,6 +21,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_log_chunk import (
     BotLogChunk,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_line import HostLine
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_world import HostWorld
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_venue_symbol_catalog import (
     IVenueSymbolCatalog,
 )
@@ -48,6 +49,10 @@ class IVpsTab(ABC):
     @abstractmethod
     def host_line(self) -> HostLine:
         """The line above the tab now: host, keys, connected or not, the facts' age."""
+
+    @abstractmethod
+    def host_world(self) -> HostWorld:
+        """The host's published picture now, read-only (`EPIC-047M`: the Host reads panel draws the refresh queue from it)."""
 
     @abstractmethod
     def bot_log(self, bot_id: str, since: int) -> BotLogChunk:
