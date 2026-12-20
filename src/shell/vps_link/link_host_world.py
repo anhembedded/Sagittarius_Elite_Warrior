@@ -31,6 +31,12 @@ from typing import Final
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_snapshot import (
     BotSnapshot,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_refresh_queue import (
+    HostQueueBot,
+    HostQueueJob,
+    HostQueueVenue,
+    HostRefreshQueue,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_world import (
     HostFile,
     HostFileState,
@@ -49,6 +55,9 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.host_reads_docum
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.market_data_document import (
     MarketDataDocument,
+)
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.refresh_queue_document import (
+    RefreshQueueDocument,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.venue_symbols_document import (
     VenueSymbolsDocument,
@@ -79,8 +88,9 @@ FACTS: Final = "facts"
 MARKET: Final = "market"
 READS: Final = "reads"
 SYMBOLS: Final = "symbols"
+QUEUE: Final = "queue"
 #: The host files the picture follows, by the kind the bridge names them.
-FILE_KINDS: Final = (FACTS, MARKET, READS, SYMBOLS)
+FILE_KINDS: Final = (FACTS, MARKET, READS, SYMBOLS, QUEUE)
 
 
 class IHostWorldListener(ABC):
@@ -94,7 +104,7 @@ class IHostWorldListener(ABC):
 
     @abstractmethod
     def on_file_changed(self, kind: str) -> None:
-        """A host file (`facts`, `market`, `reads`, `symbols`) moved or changed its liveness: the line above the tab and
+        """A host file (`facts`, `market`, `reads`, `symbols`, `queue`) moved or changed its liveness: the line above the tab and
         anything drawn from the file may need to be drawn again."""
 
 
@@ -203,7 +213,7 @@ class LinkHostWorld(ILinkObserver, IHostWorld):
         published = documents if isinstance(documents, dict) else {}
         self._take_file(FACTS, {"kind": FACTS, **_payload(snapshot.get("facts"))})
         # The snapshot is the whole truth: a file it does not carry is a file the host does not publish.
-        for kind in (MARKET, READS, SYMBOLS):
+        for kind in (MARKET, READS, SYMBOLS, QUEUE):
             self._take_file(kind, {"kind": kind, **_payload(published.get(kind))})
         self._rebuild()
 
@@ -259,6 +269,7 @@ class LinkHostWorld(ILinkObserver, IHostWorld):
         facts = self._looks[FACTS].document
         reads = self._looks[READS].document
         symbols = self._looks[SYMBOLS].document
+        queue_doc = self._looks[QUEUE].document
         ordered = tuple(
             sorted(self._bots.values(), key=lambda bot: (bot.created_at, bot.bot_id))
         )
@@ -279,6 +290,13 @@ class LinkHostWorld(ILinkObserver, IHostWorld):
             if isinstance(symbols, VenueSymbolsDocument)
             else None,
             symbols_file=self._file_of(SYMBOLS),
+            refresh_queue=_to_host_queue(queue_doc)
+            if isinstance(queue_doc, RefreshQueueDocument)
+            else None,
+            queue_file=self._file_of(QUEUE),
+            queue_at=queue_doc.header.written_at
+            if isinstance(queue_doc, RefreshQueueDocument)
+            else None,
             last_frame_at=self._last_frame_at,
             connected=self._status.state is LinkState.CONNECTED,
         )
@@ -292,3 +310,46 @@ class LinkHostWorld(ILinkObserver, IHostWorld):
 
 def _payload(raw: object) -> dict[str, object]:
     return raw if isinstance(raw, dict) else {}
+
+
+def _to_host_queue(doc: RefreshQueueDocument) -> HostRefreshQueue:
+    queue = doc.queue
+    return HostRefreshQueue(
+        venues=tuple(
+            HostQueueVenue(
+                v.venue,
+                v.ceiling_weight,
+                v.spent_weight,
+                v.held_until,
+                v.held_because,
+                v.static_due,
+                v.account_due,
+            )
+            for v in queue.venues
+        ),
+        jobs=tuple(
+            HostQueueJob(
+                j.position,
+                j.kind,
+                j.bot_id,
+                j.venue,
+                j.origin,
+                j.ready_at,
+                j.waits_because,
+            )
+            for j in queue.jobs
+        ),
+        more_jobs=queue.more_jobs,
+        bots=tuple(
+            HostQueueBot(
+                b.bot_id,
+                b.venue,
+                b.symbol,
+                b.exposed,
+                b.round_remaining,
+                b.next_round_at,
+            )
+            for b in queue.bots
+        ),
+        more_bots=queue.more_bots,
+    )

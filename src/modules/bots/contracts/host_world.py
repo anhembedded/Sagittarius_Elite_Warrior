@@ -31,6 +31,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_reads import 
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_held_facts import (
     HostHeldFacts,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.host_refresh_queue import (
+    HostRefreshQueue,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_store import (
     RefusedBotFile,
 )
@@ -87,6 +90,10 @@ class HostWorld:
     #: and the file's currency: New bot's picker offers nothing from a file that is not `LIVE`.
     venue_symbols: HostVenueSymbols | None = None
     symbols_file: HostFile = HostFile()
+    #: The host's live refresh queue (`state/refresh-queue.json`, `EPIC-047L`/`047M`); `None` before it was read.
+    refresh_queue: HostRefreshQueue | None = None
+    queue_file: HostFile = HostFile()
+    queue_at: datetime | None = None
     #: When the last frame of any kind (an answer, an event, a heartbeat's revision) came from the host,
     #: on the desktop's clock; `None` before the first snapshot. It proves the link, not the data:
     #: a disconnected tab shows it as "data as of …", and a connected one never as how fresh a fact is.
