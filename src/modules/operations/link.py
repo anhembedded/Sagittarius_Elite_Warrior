@@ -47,6 +47,7 @@ from Sagittarius_Elite_Warrior.src.modules.operations.composition.wire_roots imp
     HOST_READS_DOCUMENT_ROOT,
     MARKET_DATA_DOCUMENT_ROOT,
     OPERATIONS_WIRE_ROOTS,
+    REFRESH_QUEUE_DOCUMENT_ROOT,
     VENUE_SYMBOLS_DOCUMENT_ROOT,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.bot_log import (
@@ -62,6 +63,10 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.host_reads_docum
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.market_data_document import (
     MARKET_DATA_FILE_NAME,
     MarketDataDocument,
+)
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.refresh_queue_document import (
+    REFRESH_QUEUE_FILE_NAME,
+    RefreshQueueDocument,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.venue_symbols_document import (
     VENUE_SYMBOLS_FILE_NAME,
@@ -122,6 +127,13 @@ def bridge_documents(
             state_directory / VENUE_SYMBOLS_FILE_NAME,
             codec,
             VENUE_SYMBOLS_DOCUMENT_ROOT,
+            lambda document: document.header,
+            clock,
+        ),
+        "queue": WireDocumentView[RefreshQueueDocument](
+            state_directory / REFRESH_QUEUE_FILE_NAME,
+            codec,
+            REFRESH_QUEUE_DOCUMENT_ROOT,
             lambda document: document.header,
             clock,
         ),

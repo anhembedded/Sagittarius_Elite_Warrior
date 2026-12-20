@@ -37,12 +37,16 @@ from Sagittarius_Elite_Warrior.src.modules.operations.application.host_facts_pub
 from Sagittarius_Elite_Warrior.src.modules.operations.application.market_recorder import (
     MarketRecorder,
 )
+from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_facts_refresher import (
+    FactsRefresher,
+)
 from Sagittarius_Elite_Warrior.src.modules.operations.composition.bot_log_host import (
     BotLogHost,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.composition.wire_roots import (
     HOST_READS_DOCUMENT_ROOT,
     MARKET_DATA_DOCUMENT_ROOT,
+    REFRESH_QUEUE_DOCUMENT_ROOT,
     VENUE_SYMBOLS_DOCUMENT_ROOT,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.bot_log import (
@@ -65,6 +69,12 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.market_data_docu
     MARKET_HEARTBEAT_SECONDS,
     MARKET_POLL_SECONDS,
     MarketDataDocument,
+)
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.refresh_queue_document import (
+    REFRESH_QUEUE_FILE_NAME,
+    REFRESH_QUEUE_HEARTBEAT_SECONDS,
+    REFRESH_QUEUE_POLL_SECONDS,
+    RefreshQueueDocument,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.venue_symbols_document import (
     VENUE_SYMBOLS_FILE_NAME,
@@ -165,6 +175,24 @@ class VpsFeedHost:
                     os.getpid(),
                     first_revision_after(None, clock.now()),
                     VENUE_SYMBOLS_HEARTBEAT_SECONDS,
+                ),
+            )
+            self._write(
+                scheduler,
+                "refresh-queue",
+                REFRESH_QUEUE_POLL_SECONDS,
+                DocumentPublisher(
+                    container.resolve(FactsRefresher).queue_view,
+                    RefreshQueueDocument,
+                    WireDocumentSink(
+                        data_root() / "state" / REFRESH_QUEUE_FILE_NAME,
+                        codec,
+                        REFRESH_QUEUE_DOCUMENT_ROOT,
+                    ),
+                    clock,
+                    os.getpid(),
+                    first_revision_after(None, clock.now()),
+                    REFRESH_QUEUE_HEARTBEAT_SECONDS,
                 ),
             )
             self._refreshing = container.resolve(FactsRefreshing)
