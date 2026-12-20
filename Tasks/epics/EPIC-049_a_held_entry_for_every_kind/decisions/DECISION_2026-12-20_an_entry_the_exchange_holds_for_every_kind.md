@@ -2,7 +2,7 @@
 
 **Epic:** [EPIC-049](../README.md)
 **Date:** 2026-12-20
-**Status:** Proposed (revision 2, 2026-12-20: §1a records the probe's measurements; no decision changed). The owner's own words are 🟢 (§2): three direction points of 2026-12-20, and the answers of the same day to O1, O2 (in part), O3, O4 and O6; and the choices of O5, O1b and O7 (🟢, §2). **Scope confirmed by the owner is only the probe (049B) and the seam (049C), O5 option B**; everything else is 🔵 Proposed or ❓ Open and **nothing that places an order may be built** until the owner, after the probe's results, says yes in their own words to the Spot slice (O5b), as the record it supersedes demands.
+**Status:** Proposed (revision 3, 2026-12-20: §1a records the probe's measurements; O5b answered yes for the Spot slice 049C–049E; Futures and 049G–049H still wait). The owner's own words are 🟢 (§2): three direction points of 2026-12-20, and the answers of the same day to O1, O2 (in part), O3, O4 and O6; and the choices of O5, O1b and O7 (🟢, §2). **Scope confirmed by the owner is only the probe (049B) and the seam (049C), O5 option B**; everything else is 🔵 Proposed or ❓ Open and **nothing that places an order may be built** until the owner, after the probe's results, says yes in their own words to the Spot slice (O5b), as the record it supersedes demands.
 **Decided by:** the owner, 2026-12-20, in chat with the coordinating session; the design is the author session's proposal. Quotes below are verbatim, then translated.
 **Supersedes / superseded by (optional):** supersedes the owner's decline of 2026-10-28 of D1–D5 in [`DECISION_2026-10-27_a_triggered_entry_the_bot_cannot_miss.md`](../../EPIC-046_grid_trigger_price/DECISION_2026-10-27_a_triggered_entry_the_bot_cannot_miss.md) (its D6, the display of the best price heard, stays delivered). Refines [ADR 046](../../EPIC-046_grid_trigger_price/DECISION_2026-10-22_a_grid_trigger_price.md) D1–D3 for the kinds that opt in; ADR 046 stays the rule for a kind that does not, and for the fallback.
 
@@ -61,6 +61,13 @@ The owner's choices on O5, O1b and O7, later the same day (verbatim, then transl
 
 > *"o5 chọn B, o1b chọn A, o7 chọn C."*
 > "O5: choose B. O1b: choose A. O7: choose C."
+
+The owner's answer to O5b, after the probe's verdicts (2026-12-20, verbatim then translated):
+
+> *"Có, build Spot"*
+> "Yes, build Spot."
+
+**O5b is answered: the Spot slice that places orders (049D, 049E) may be built**, after the seam (049C). Not answered by that yes, so still 🔵: the reading of D19's Stop (cancel the rest, close what filled) and of D23's retry (the retry is the status read); Futures (049F) and everything after stay unconfirmed. Real-money behaviour is gated by D15 (an old bot never arms an order) and by the testnet rows R2, R4–R8, which are recorded.
 
 *"Pending O5b" below: the owner confirmed (O5 = B) only the probe 049B and the seam 049C, so the parts of D4, D7 and D9 that are the port, the record and the pure verdict function are confirmed for 049C; everything that places an order waits for the owner's O5b, asked after the probe's verdicts.*
 
