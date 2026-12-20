@@ -29,6 +29,9 @@ from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.held_entry_record import (
+    HeldEntryRecord,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.grid.grid_level_fsm_matrix import (
     HOLDS_ORDER,
     LevelEvent,
@@ -277,6 +280,9 @@ class GridRuntime:
     #: sent (decision D5). Empty for Spot, for a bot that has none, and for a file an earlier
     #: build wrote.
     protective_stops: tuple[ProtectiveStop, ...] = ()
+    #: `EPIC-049C` - the entry order the bot holds on the exchange while it waits, or `None`:
+    #: absent from a file an earlier build wrote, which is a sampled bot (decision D15).
+    held_entry: HeldEntryRecord | None = None
 
     def completes_a_cycle(self, order: LevelOrder) -> bool:
         """Whether a fill of `order` closes a cycle rather than opens one: the side that does not

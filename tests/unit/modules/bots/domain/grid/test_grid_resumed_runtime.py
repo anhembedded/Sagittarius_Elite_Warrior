@@ -12,6 +12,9 @@ from dataclasses import fields
 from datetime import UTC, datetime
 from decimal import Decimal
 
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.held_entry_record import (
+    HeldEntryRecord,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.grid.grid_resumed_runtime import (
     LADDER_FIELDS,
     resumed_runtime,
@@ -44,6 +47,15 @@ _STOP = ProtectiveStop(
 )
 
 
+_HELD_ENTRY = HeldEntryRecord(
+    client_order_id="SEW-a3f9c1-held000001",
+    episode_ids=("SEW-a3f9c1-held000001",),
+    price=Decimal(731),
+    quantity=Decimal("0.5"),
+    sent_at=datetime(2026, 10, 24, 2, 0, tzinfo=UTC),
+)
+
+
 def _earned() -> GridRuntime:
     """A halted run with every field away from its default, so a field a resume drops shows."""
     return GridRuntime(
@@ -69,6 +81,7 @@ def _earned() -> GridRuntime:
         sell_base_on_stop=True,
         entry_side=OrderSide.SELL,
         protective_stops=(_STOP,),
+        held_entry=_HELD_ENTRY,
     )
 
 
@@ -100,6 +113,8 @@ def test_a_resume_keeps_every_field_the_ladder_does_not_own() -> None:
     assert resumed.commissions == Decimal("1.6309")
     assert resumed.funding_total == Decimal("-0.42")
     assert resumed.protective_stops == (_STOP,)
+    # `EPIC-049`: a resume keeps the held entry's record, the fill path of 049E reads it.
+    assert resumed.held_entry == _HELD_ENTRY
 
 
 def test_the_ladder_fields_are_the_new_ladders() -> None:

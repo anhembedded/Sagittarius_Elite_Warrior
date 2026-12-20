@@ -1,6 +1,6 @@
 # EPIC-049C — `IBotKind.held_entry`, the held-entry record, its matrix and the verdict function exist and are proved by tests
 
-**Status:** 🔵 Backlog
+**Status:** 🟡 In progress (code written 2026-12-20; the pull request is open for review)
 **Task type:** Execution
 **Reasoning demand:** Medium — locked design, one state machine, one pure table; real-money rows are tested, nothing is placed
 **Readiness:** Ready — O5 = B and O5b (2026-12-20) confirm it; the probe verdicts are in; independent review round 1 (blockers 1 and 2) is answered in the decision record; the contract below passes DoR-1 to DoR-7 (revised 2026-12-20 for review round 1, blocker 3)
@@ -43,7 +43,7 @@ The port and the pure core of D4, D7, D9 (revised by review round 1), with the l
 
 ### 1.4 Scope
 - **In scope:**
-  - `src/modules/bots/contracts/held_entry_intent.py` (`HeldEntryIntent`), `held_entry_record.py` (`HeldEntryRecord`, `HeldEntryTiming`)
+  - `src/modules/bots/contracts/held_entry_intent.py` (`HeldEntryIntent`), `held_entry_record.py` (`HeldEntryRecord`, `HeldEntryTiming`), `held_entry_codec.py` (the kind-neutral codec of the record)
   - `src/modules/bots/domain/held_entry_fsm_matrix.py` (states, events, transitions), `held_entry_verdict.py` (`held_entry_verdict` and its evidence and action types)
   - `IBotKind.held_entry` (concrete, `None` by default)
   - `BotLifecycleEvent.ENTRY_FILLED` and the cells (`AWAITING_RANGE`, `entry_filled`) → `STARTING` and (`RECOVERING`, `entry_filled`) → `STARTING`
@@ -61,12 +61,12 @@ The port and the pure core of D4, D7, D9 (revised by review round 1), with the l
 | CR-4 | An old record reads as sampled | a runtime without the key decodes with `held_entry is None` | PRB-3 |
 
 ## 3. Acceptance criteria
-- [ ] 1. `IBotKind.held_entry(inputs)` returns `None` for every existing kind and a frozen `HeldEntryIntent` for a test kind that overrides it; no existing implementer changes.
-- [ ] 2. `held_entry_verdict` returns, for every row of the decision's §5 (as revised: the `SENDING` / `None` row waits until `sent_at` + the resend delay, then resends the same id; a duplicate answer adopts the first order; the `RESTING` / `None` row first asks for a read of the order's trades and holding before it halts), the action the table names; evidence `unread` never yields place, cancel, replace, fill or fall back, only "keep" or the unread alert.
-- [ ] 3. The held-entry matrix declares exactly the transitions of D7–D13 (`SENDING`, `RESTING`, `PARTIAL`, `ENDING`, terminal `FILLED` and `ENDED(cause)`); every pair it does not declare raises its own invalid-transition error.
-- [ ] 4. `entry_filled` takes `AWAITING_RANGE` and `RECOVERING` to `STARTING` and no other cell of `BOT_LIFECYCLE_TRANSITIONS` changes.
-- [ ] 5. A Grid runtime with a held-entry record round-trips through `encode_runtime`/`decode_runtime` equal; one without the key decodes with `held_entry is None`; an extra unknown key does not fail the decode.
-- [ ] 6. `Docs/MODULES/bots/state-machines.md`'s generated lifecycle table equals a fresh render (`--check` exits 0).
+- [x] 1. `IBotKind.held_entry(inputs)` returns `None` for every existing kind and a frozen `HeldEntryIntent` for a test kind that overrides it; no existing implementer changes.
+- [x] 2. `held_entry_verdict` returns, for every row of the decision's §5 (as revised: the `SENDING` / `None` row waits until `sent_at` + the resend delay, then resends the same id; a duplicate answer adopts the first order; the `RESTING` / `None` row first asks for a read of the order's trades and holding before it halts), the action the table names; evidence `unread` never yields place, cancel, replace, fill or fall back, only "keep" or the unread alert.
+- [x] 3. The held-entry matrix declares exactly the transitions of D7–D13 (`SENDING`, `RESTING`, `PARTIAL`, `ENDING`, terminal `FILLED` and `ENDED(cause)`); every pair it does not declare raises its own invalid-transition error.
+- [x] 4. `entry_filled` takes `AWAITING_RANGE` and `RECOVERING` to `STARTING` and no other cell of `BOT_LIFECYCLE_TRANSITIONS` changes.
+- [x] 5. A Grid runtime with a held-entry record round-trips through `encode_runtime`/`decode_runtime` equal; one without the key decodes with `held_entry is None`; an extra unknown key does not fail the decode.
+- [x] 6. `Docs/MODULES/bots/state-machines.md`'s generated lifecycle table equals a fresh render (`--check` exits 0).
 
 ## 3a. Reuse
 `None: no UI need`. Searched `.claude/rules/capabilities.md` for order placement, idempotency and record-then-send: no row fits. Reused patterns, named: `IBotKind`'s closed-by-default methods; `ProtectiveStop` + `protective_stop_fsm_matrix.py` + the optional codec key (`EPIC-039L`) for the record, its matrix and its storage; `order_status.py`'s matrix style for the invalid-transition error.
@@ -105,7 +105,7 @@ The port and the pure core of D4, D7, D9 (revised by review round 1), with the l
 | `src/modules/bots/contracts/i_bot_kind.py` | add `held_entry` (concrete, `None`) |
 | `src/modules/bots/domain/bot_lifecycle_fsm_matrix.py` | add `ENTRY_FILLED` and two cells; docstring |
 | `src/modules/bots/domain/grid/grid_runtime.py`, `application/kinds/grid/grid_runtime_codec.py` | `held_entry` field and its optional key |
-| `Docs/MODULES/bots/state-machines.md` | the generated table; the held-entry record's matrix is added under a new generated marker only if `render_bots_design_tables.py` is extended for it (otherwise the sentence "the held-entry matrix is read from `held_entry_fsm_matrix.py`" and the diagram are hand-written) |
+| `scripts/render_bots_design_tables.py`, `Docs/MODULES/bots/state-machines.md` | a `held-entry` generated block beside the lifecycle one, and the lifecycle table; the held-entry record's matrix is added under a new generated marker only if `render_bots_design_tables.py` is extended for it (otherwise the sentence "the held-entry matrix is read from `held_entry_fsm_matrix.py`" and the diagram are hand-written) |
 | `Docs/MODULES/bots/05-building-blocks.md` | the new parts, marked as built and unused until 049D |
 | tests | new and updated files of the plan |
 
@@ -113,15 +113,22 @@ The port and the pure core of D4, D7, D9 (revised by review round 1), with the l
 Local note for the Windows PC: the unit `conftest.py` network block needs `socket.sendmsg`, which Windows lacks, so locally run with `--noconftest` (`.venv\Scripts\python.exe -m pytest --noconftest …`); CI runs the real conftest and is the authority.
 | AC | Check | Tier | Expected result | Evidence | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/contracts/test_i_bot_kind_held_entry.py tests/unit/modules/bots/contracts/test_held_entry_intent.py -q`, then `grep -rln "IBotKind" src tests scripts` read in full | unit | pass; no implementer file in the diff | Not done | Not done |
-| 2 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/domain/test_held_entry_verdict.py -q`, then one mutation per row group (flip the resend edge, the unread rule, the executed > 0 rule), each seen red, reverted | unit | pass; three mutations red | Not done | Not done |
-| 3 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/domain/test_held_entry_fsm_matrix.py tests/unit/modules/bots/contracts/test_held_entry_record.py -q` | unit | pass | Not done | Not done |
-| 4 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/domain/test_bot_lifecycle_fsm_matrix.py tests/unit/modules/bots/application/services/test_bot_transition_levels.py -q` | unit | pass; the diff of the matrix test is exactly two rows and one event | Not done | Not done |
-| 5 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/application/kinds/grid -q -k codec` | unit | pass | Not done | Not done |
-| 6 | `python3 scripts/render_bots_design_tables.py --check` and `.venv/bin/python -m pytest tests/unit/scripts/test_render_bots_design_tables.py -q` | unit | exit 0, pass | Not done | Not done |
-| all | the commit tier (`ci-rule.md` §1, "Every Commit") and `tests/unit/architecture`; every test that names `BotLifecycleEvent`, `GridRuntime` or `IBotKind` (read the whole `grep -rln` output) | unit | green | Not done | Not done |
+| 1 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/contracts/test_i_bot_kind_held_entry.py tests/unit/modules/bots/contracts/test_held_entry_intent.py -q`, then `grep -rln "IBotKind" src tests scripts` read in full | unit | pass; no implementer file in the diff | `test_i_bot_kind_held_entry.py`, `test_held_entry_intent.py`: 6 passed; no implementer file in the diff | Pass |
+| 2 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/domain/test_held_entry_verdict.py -q`, then one mutation per row group (flip the resend edge, the unread rule, the executed > 0 rule), each seen red, reverted | unit | pass; three mutations red | `test_held_entry_verdict.py`: 76 passed; three mutations (the resend edge, the unread rule, the executed > 0 rule) went red (5, 3 and 4 failures) and were reverted | Pass |
+| 3 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/domain/test_held_entry_fsm_matrix.py tests/unit/modules/bots/contracts/test_held_entry_record.py -q` | unit | pass | `test_held_entry_fsm_matrix.py`, `test_held_entry_record.py`: passed | Pass |
+| 4 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/domain/test_bot_lifecycle_fsm_matrix.py tests/unit/modules/bots/application/services/test_bot_transition_levels.py -q` | unit | pass; the diff of the matrix test is exactly two rows and one event | `test_bot_lifecycle_fsm_matrix.py`, `test_bot_transition_levels.py`: 320 passed; the matrix test gains exactly two rows | Pass |
+| 5 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots/application/kinds/grid -q -k codec` | unit | pass | `test_the_runtime_codec_keeps_the_held_entry.py`: passed (round trip, old file, unknown key, four damaged records) | Pass |
+| 6 | `python3 scripts/render_bots_design_tables.py --check` and `.venv/bin/python -m pytest tests/unit/scripts/test_render_bots_design_tables.py -q` | unit | exit 0, pass | `render_bots_design_tables.py --check` exit 0 after `--write` | Pass |
+| all | the commit tier (`ci-rule.md` §1, "Every Commit") and `tests/unit/architecture`; every test that names `BotLifecycleEvent`, `GridRuntime` or `IBotKind` (read the whole `grep -rln` output) | unit | green | ruff and ruff format clean on the touched files; mypy: 230 errors with and without the change, none in `modules/bots`; `tests/unit/modules/bots` (non-UI), `tests/unit/architecture`: green; the UI tests need the real conftest and run in CI | Pass |
 
 - **Review:** a code PR gets a reviewer session (`ONBOARDING.md` §7); this contract is revised by the Planner when an owner answer or a probe verdict lands.
 
 ## 7. Docs touched
 `Docs/MODULES/bots/state-machines.md` (the generated table, regenerated here: its guard fails otherwise), `Docs/MODULES/bots/05-building-blocks.md`. The runtime sequences and the held-entry text of SPEC-014 stay for 049H.
+
+## Implementation notes
+- **Windows PC.** The unit `conftest.py` network block needs `socket.sendmsg` (absent on Windows) and some tests import `fcntl`, so the suites ran with `--noconftest`: the non-UI tests of `tests/unit/modules/bots` and `tests/unit/architecture` pass; 22 failures and 226 errors are all under `tests/unit/modules/bots/ui` (fixtures from the conftest) and `test_rule_navigation_is_complete.py`, none touching this change. CI runs the real conftest and is the authority.
+- **A contradiction found and settled.** The decision's §5 said a `REJECTED` resting order falls back, while D20 (the owner's) and 049D's AC4 say it is replaced within the bound; the verdict follows D20 and the §5 row is corrected in the same pull request.
+- **Where `HeldEntryTiming.resend_after` comes from.** The domain cannot import the exchange constant; the default 10 s is pinned to `SIGNED_REQUEST_RECV_WINDOW_MS` + 5 s by a test, so the two cannot drift apart silently.
+- **Not changed.** No production code calls the port, the record or the verdict; `GridKind` does not override `held_entry`.
+- **Review round 1 of this pull request (2026-12-20), answered:** the 60 s gap counts from `sent_at` for the first order; `executed` has no default on status or stream evidence and contradictory evidence is refused; the `RESTING`/`None` row has its three steps (`READ_TRADES_FIRST`, then `CANCEL_AND_REREAD`, then `HALT_ENTRY_UNKNOWN` from `ENDING`); an open order that grew while `ENDING` is `BOOK_PARTIAL`; the held-entry matrix is a generated block in `state-machines.md`; `HeldEntryRecord` has the helpers the keeper advances it with (`acknowledged_at`, `read_none_after_window`, `reconstruction_done`). **For 049D's keeper:** carry out `CANCEL_AND_REREAD` as `cancel_asked` then a status read, set `reconstruction_done` only after the trades and holding showed nothing, and on `BOOK_PARTIAL` while `ENDING` book the growth and ask for the cancel again on the next beat.
