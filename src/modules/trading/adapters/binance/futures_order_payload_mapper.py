@@ -173,6 +173,7 @@ def map_futures_order_payload_to_order(payload: dict[str, Any]) -> Order:
         time_in_force=time_in_force_or_none(payload.get("timeInForce")),
         reduce_only=bool(payload.get("reduceOnly", False)),
         order_time=_order_time_or_none(payload),
+        executed_quantity=Decimal(str(payload.get("executedQty", "0"))),
     )
 
 

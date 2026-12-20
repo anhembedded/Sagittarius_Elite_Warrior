@@ -335,3 +335,23 @@ class TestStopLimitOrder:
 
         assert order.order_type is OrderType.STOP_LIMIT
         assert order.stop_price == Decimal("64050.00")
+
+
+def test_a_futures_order_keeps_the_quantity_that_executed() -> None:
+    """`EPIC-049D` - a status read says how much of the order filled."""
+    payload = {
+        "symbol": "ETHUSDT",
+        "side": "BUY",
+        "type": "LIMIT",
+        "origQty": "0.050",
+        "executedQty": "0.020",
+        "status": "PARTIALLY_FILLED",
+        "clientOrderId": "SEW-a91f4c72e0b8",
+        "price": "1395.26",
+        "timeInForce": "GTC",
+    }
+    assert map_futures_order_payload_to_order(payload).executed_quantity == Decimal(
+        "0.020"
+    )
+    del payload["executedQty"]
+    assert map_futures_order_payload_to_order(payload).executed_quantity == 0
