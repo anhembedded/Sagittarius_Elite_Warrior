@@ -55,7 +55,7 @@ from .bot_action_rules import BotAction
 from .bot_actions_coordinator import BotActionsCoordinator
 from .bot_changes_feed import BotChangesFeed
 from .bot_chart_host import BotChartHost
-from .bot_commands import PendingAction, command_for
+from .bot_commands import PendingAction, command_for, refuse_start
 from .bot_venues import BotVenues
 from .bots_command_binding import bind_bots_commands
 from .bots_dependencies import BotsBackend, backend_for
@@ -290,11 +290,12 @@ class BotsPresenter(CommandPresenter):
         if bot is None or self._busy():
             return
         self._selected.read_editor()
-        command = command_for(
-            BotAction(value), bot, self._dialogs, self._selected.edited
-        )
-        if command is not None:
-            self._begin(PendingAction(f"{value} {bot.name}", BotAction(value)), command)
+        a, e = BotAction(value), self._selected.edited
+        if refuse_start(a, bot, e, self._model, self._failures, self._refresh_detail):
+            return
+        cmd = command_for(a, bot, self._dialogs, e)
+        if cmd is not None:
+            self._begin(PendingAction(f"{value} {bot.name}", a), cmd)
 
     def bind_commands(self, binder: ICommandBinder) -> None:
         binder = self._binder_of(binder)

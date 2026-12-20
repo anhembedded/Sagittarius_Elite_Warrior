@@ -1,14 +1,4 @@
-"""`EPIC-047H` — reads each bot's exchange facts on a schedule under a weight ceiling (2026-10-27 D4).
-
-@details `step()` does at most one read and returns how long to sleep; only `FactsRefreshing` calls it.
-Bounds: (1) `ROUTINE` priority (never touches the exit reserve); (2) `WeightLedger` ceiling under
-`ceiling_pct` of the venue's minute weight (`measured_weight` after each read); (3) a closed gate, full
-ledger or unmeasured venue holds the whole venue with no burst. Failure keeps the last good snapshot
-and logs once per cause. Rounds: `FACTS`, and every `fills_every_rounds`-th round (or an asked refresh)
-adds `CANDLES`, `PLANNER`, `FILLS`.
-
-@par Threads: `step` runs on the worker only; `request` runs on the control poller under `_state.lock`, dropping it to call `targets()` (store read) when absent from `_state.known`.
-"""
+"""`EPIC-047H` — scheduled, ceiling-bounded reads. Threads: worker calls `step()`; poller calls `request()` (drops `_state.lock` for `targets()`); publisher reads immutable `queue_view()` under `_state.lock`."""
 
 from __future__ import annotations
 
@@ -28,6 +18,15 @@ from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_co
     ReadKind,
     measured_weight,
 )
+from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_order import (
+    QueueSnapshotInput,
+    build_refresh_queue_view,
+    empty_queue_view,
+    ordered_ready_jobs,
+    round_of_slot,
+    sleep_until_next_due,
+    slot_spacing_s,
+)
 from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_report import (
     RefreshReport,
 )
@@ -37,7 +36,6 @@ from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_wo
     BETWEEN_READS_S,
     CANDLES_EVERY_S,
     IDLE_S,
-    MIN_SPACING_S,
     SCOPE_OF,
     SLOW_KINDS,
     STARTUP_GRACE_S,
@@ -54,6 +52,9 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.i_facts_refresh_
     IFactsRefreshRequests,
     RefreshRequestAnswer,
     RefreshRequestVerdict,
+)
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.refresh_queue_document import (
+    RefreshQueueView,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.vps_feed_settings import (
     VpsFeedSettings,
@@ -89,17 +90,22 @@ class FactsRefresher(IFactsRefreshRequests):
         self._wake = wake
         self._state = State()
         self._slots: dict[str, Slot] = {}
-        #: Asked-for rounds being worked through, by bot.
+        # Asked-for rounds, targets, last candle sync per symbol, and deferred slow reads.
         self._asked: dict[str, list[ReadKind]] = {}
-        #: The targets of this step, and when each symbol's candles were last synced (monotonic seconds).
         self._targets: dict[str, RefreshTarget] = {}
         self._candles_at: dict[tuple[TradingVenue, str], float] = {}
-        #: A slow read that found no room waits until then; the key is the bot and whether the tab asked.
         self._deferred: dict[tuple[str, bool], float] = {}
         self._budgets: dict[TradingVenue, VenueBudget] = {}
+        self._venue_limits: dict[TradingVenue, int] = {}
+        self._held_reasons: dict[TradingVenue, str] = {}
         self._static_due: dict[TradingVenue, float] = {}
         self._account_due = VenueDues()
         self._report = RefreshReport(settings.ceiling_pct)
+        self._queue_snapshot: RefreshQueueView = empty_queue_view(settings)
+
+    def queue_view(self) -> RefreshQueueView:
+        with self._state.lock:
+            return self._queue_snapshot
 
     # -- the requesting thread -------------------------------------------------------------
 
@@ -140,9 +146,13 @@ class FactsRefresher(IFactsRefreshRequests):
         self._targets = targets
         self._sync(targets, now)
         job = self._next_job(targets, now)
-        if job is None:
-            return self._sleep_until_next_due(now)
-        return self._attempt(job, now)
+        sleep_s = (
+            self._sleep_until_next_due(now) if job is None else self._attempt(job, now)
+        )
+        view = build_refresh_queue_view(self._snap(self._clock()))
+        with self._state.lock:
+            self._queue_snapshot = view
+        return sleep_s
 
     def _sync(self, targets: dict[str, RefreshTarget], now: float) -> None:
         with self._state.lock:
@@ -172,27 +182,23 @@ class FactsRefresher(IFactsRefreshRequests):
         return job
 
     def _candidate(self, targets: dict[str, RefreshTarget], now: float) -> Job | None:
-        for bot_id, queue in self._asked.items():
-            if self._ready(bot_id, targets[bot_id].venue, now, asked=True):
-                return Job(queue[0], targets[bot_id].venue, bot_id, asked=True)
-        for venue, due in sorted(self._static_due.items(), key=lambda item: item[1]):
-            if due <= now and self._venue_free(venue, now):
-                return Job(ReadKind.STATIC, venue)
-        account = self._account_due.next_due(now, lambda v: self._venue_free(v, now))
-        if account is not None:
-            return Job(ReadKind.ACCOUNT, account)
-        running = sorted(
-            (slot.due_s, bot_id)
-            for bot_id, slot in self._slots.items()
-            if (slot.queue or slot.due_s <= now)
-            and self._ready(bot_id, targets[bot_id].venue, now, asked=False)
+        jobs = ordered_ready_jobs(
+            targets=targets,
+            asked=self._asked,
+            slots=self._slots,
+            static_due=self._static_due,
+            account_due=self._account_due,
+            is_ready=lambda b, v, a: self._ready(b, v, now, asked=a),
+            is_venue_free=lambda v: self._venue_free(v, now),
+            now=now,
+            round_of=self._round_of,
         )
-        if not running:
+        if not jobs:
             return None
-        slot = self._slots[running[0][1]]
-        if not slot.queue:
-            slot.queue = self._round_of(slot)
-        return Job(slot.queue[0], targets[running[0][1]].venue, running[0][1])
+        first = jobs[0]
+        if first.bot_id and not first.asked and not self._slots[first.bot_id].queue:
+            self._slots[first.bot_id].queue = self._round_of(self._slots[first.bot_id])
+        return first
 
     def _take_requests(self, now: float) -> None:
         with self._state.lock:
@@ -205,12 +211,7 @@ class FactsRefresher(IFactsRefreshRequests):
             self._account_due.done(self._targets[bot_id].venue, now)
 
     def _ask_for_the_rules(self, venue: TradingVenue, now: float) -> None:
-        """The symbol rules the VPS tab's Connect step needs are read by the venue's static read. `_sync` schedules
-        it for every enabled venue (`EPIC-047J`: the list of the venue's symbols exists before its first bot), but
-        at its first due time, a startup grace away: an asked bot would stay "not read" until then (`BUG-281`).
-        Asking for a bot brings the venue's static read forward, unless one ran in the last `ASKED_STATIC_MIN_S`: a
-        symbol added just after it waits for the next ask past that time. The ceiling bounds the read like any
-        other."""
+        """Bring the venue's static read forward unless one ran within `ASKED_STATIC_MIN_S` (`BUG-281`)."""
         due = self._static_due.get(venue)
         if due is None or (
             due > now and due - STATIC_EVERY_S <= now - ASKED_STATIC_MIN_S
@@ -218,12 +219,7 @@ class FactsRefresher(IFactsRefreshRequests):
             self._static_due[venue] = now
 
     def _round_of(self, slot: Slot) -> list[ReadKind]:
-        every = self._settings.fills_every_rounds
-        return (
-            [ReadKind.FACTS, ReadKind.CANDLES, ReadKind.PLANNER, ReadKind.FILLS]
-            if slot.rounds % every == every - 1
-            else [ReadKind.FACTS]
-        )
+        return round_of_slot(slot, self._settings.fills_every_rounds)
 
     def _ready(
         self, bot_id: str, venue: TradingVenue, now: float, *, asked: bool
@@ -245,6 +241,7 @@ class FactsRefresher(IFactsRefreshRequests):
             self._hold_unmeasured(job.venue, now)
             return IDLE_S
         reading = meter.read()
+        self._venue_limits[job.venue] = reading.limit
         budget = self._budget(job.venue)
         verdict = budget.judge(job.kind, reading, now, self._wall())
         if not verdict.may_go:
@@ -277,6 +274,7 @@ class FactsRefresher(IFactsRefreshRequests):
         cost = planned if not measured else measured_weight(before, after, planned)
         budget.ledger.charge(cost, self._clock())
         budget.costs.observe(job.kind, cost)
+        self._held_reasons[job.venue] = "hold"
         budget.pace(cost, after, self._clock())
         finished_at = self._clock()
         self._report.spent(cost, now_s=finished_at)
@@ -296,9 +294,7 @@ class FactsRefresher(IFactsRefreshRequests):
         self._settle(job, outcome, now)
 
     def _do_charged(self, job: Job) -> RefreshOutcome:
-        """A read that raises has still spent what its requests cost: it is a failed read, charged and paced like
-        any other, never a job retried at once (`IBotReadRefresh` says it does not raise; this is the seam that
-        keeps the ceiling true if one does)."""
+        """A raising read still spent weight: return a failed outcome so it is charged and paced."""
         try:
             return self._do(job)
         except Exception as failure:  # noqa: BLE001 - the seam to the exchange reads: a raise is a word, and the weight spent is still charged
@@ -328,7 +324,7 @@ class FactsRefresher(IFactsRefreshRequests):
         else:
             self._advance(job, outcome, now)
         if job.kind is ReadKind.CANDLES and outcome.read_at is not None:
-            self._candles_at[self._candles_key(job)] = now
+            self._candles_at[(job.venue, self._targets[job.bot_id].symbol)] = now
         if job.kind is ReadKind.FACTS and outcome.read_at is not None:
             with self._state.lock:
                 self._state.last_read[job.bot_id] = Read(self._clock(), outcome.read_at)
@@ -364,37 +360,42 @@ class FactsRefresher(IFactsRefreshRequests):
             slot.rounds += 1
 
     def _candles_are_recent(self, job: Job, now: float) -> bool:
-        """A symbol's candles synced a few minutes ago are not synced again, whoever asks and however many bots share it."""
         if job.kind is not ReadKind.CANDLES:
             return False
-        last = self._candles_at.get(self._candles_key(job))
+        last = self._candles_at.get((job.venue, self._targets[job.bot_id].symbol))
         return last is not None and now - last < CANDLES_EVERY_S
 
-    def _candles_key(self, job: Job) -> tuple[TradingVenue, str]:
-        return (job.venue, self._targets[job.bot_id].symbol)
-
     def _hold(
-        self,
-        venue: TradingVenue,
-        wait_s: float,
-        reason: str,
-        now: float,
+        self, venue: TradingVenue, wait_s: float, reason: str, now: float
     ) -> None:
-        """Nothing on `venue` is read for `wait_s`. The overdue bots keep their places: the oldest is read first."""
+        self._held_reasons[venue] = reason
         self._budget(venue).hold(wait_s, now)
         self._report.held(venue, wait_s, reason)
+
+    def _snap(self, now: float) -> QueueSnapshotInput:
+        return QueueSnapshotInput(
+            self._settings,
+            dict(self._targets),
+            dict(self._asked),
+            dict(self._slots),
+            dict(self._static_due),
+            self._account_due,
+            dict(self._deferred),
+            dict(self._budgets),
+            dict(self._venue_limits),
+            dict(self._held_reasons),
+            now,
+            self._wall(),
+        )
 
     def _hold_unmeasured(self, venue: TradingVenue, now: float) -> None:
         self._report.unmeasured(venue)
         self._hold(venue, IDLE_S * 12, "unmeasured", now)
 
     def _spacing(self, count: int) -> float:
-        return max(self._settings.refresh_interval_s / max(count, 1), MIN_SPACING_S)
+        return slot_spacing_s(self._settings.refresh_interval_s, count)
 
     def _sleep_until_next_due(self, now: float) -> float:
-        dues = [slot.due_s for slot in self._slots.values()]
-        dues += list(self._static_due.values()) + self._account_due.times()
-        dues += list(self._deferred.values())
-        return (
-            IDLE_S if not dues else max(min(min(dues) - now, IDLE_S), MIN_SPACING_S / 2)
+        return sleep_until_next_due(
+            now, self._slots, self._static_due, self._account_due, self._deferred
         )

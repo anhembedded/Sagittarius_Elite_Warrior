@@ -149,6 +149,8 @@ class BotsViewModel(StatusMessageViewModel):
         self.add_to_vps_unavailable = ""
         #: Sync from host is the VPS tab's: off until its arrangement says there is a host to ask (`BOT-245`).
         self.refresh_from_host = CommandAvailability(NO_HOST_TO_ASK_HERE, self)
+        #: Why Start cannot carry unsaved edits in this tab (`BUG-284`); empty in the Bots tab.
+        self.start_with_edits_unavailable = ""
         self._log: deque[str] = deque(maxlen=LOG_LIMIT)
         #: What the log's source says of itself (the VPS tab: the age of the last line, a refusal); empty in the Bots tab.
         self.log_note = ""
