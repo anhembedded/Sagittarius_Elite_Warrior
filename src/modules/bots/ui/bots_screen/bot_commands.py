@@ -8,8 +8,10 @@ from the saved ones.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import logging
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from Sagittarius_Elite_Warrior.src.modules.bots.application.use_cases.confirm_bot_resume import (
     ConfirmBotResumeCommand,
@@ -32,6 +34,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.use_cases.start_bot 
 from Sagittarius_Elite_Warrior.src.modules.bots.application.use_cases.stop_bot import (
     StopBotCommand,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_command_result import (
+    BotCommandResult,
+    BotRefusal,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_snapshot import (
     BotSnapshot,
 )
@@ -41,6 +47,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bot_action_rules 
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bots_dialogs import (
     BotsDialogs,
 )
+
+if TYPE_CHECKING:
+    from .bots_failures import BotsFailures
+    from .bots_view_model import BotsViewModel
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +86,30 @@ _TRADING_ACTION = {
 
 #: What the real-money question says a Stop may do: open the order session when it is closed.
 _OPENS_SESSION_TO_STOP = "open the order session to stop this bot"
+
+
+def refuse_start(
+    action: BotAction,
+    bot: BotSnapshot,
+    edited: Mapping[str, str] | None,
+    model: BotsViewModel,
+    failures: BotsFailures,
+    refresh: Callable[[], None],
+) -> bool:
+    """Refuse Start before `command_for` asks the real-money question (`BUG-284`)."""
+    reason = model.start_with_edits_unavailable
+    if action is not BotAction.START or not reason or edited is None:
+        return False
+    label = f"{action.value} {bot.name}"
+    model.set_status(f"{label}: not done.", True)
+    failures.command_refused(
+        label,
+        BotCommandResult.refused(BotRefusal.PARAMETERS_REFUSED, reason, bot.bot_id),
+        "",
+    )
+    logging.getLogger("App.Bots.Screen").info("Bots screen: %s %s", label, "refused")
+    refresh()
+    return True
 
 
 def command_for(

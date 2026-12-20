@@ -19,7 +19,8 @@ from Sagittarius_Elite_Warrior.src.support.ui_kit.command_binding import (
     ICommandBinder,
 )
 
-from .bots_commands import COMMAND_PREFIX, bots_commands
+from .bot_action_rules import BotAction
+from .bots_commands import COMMAND_PREFIX, bots_commands, lifecycle_id
 
 if TYPE_CHECKING:
     from PySide6.QtCore import SignalInstance
@@ -29,6 +30,8 @@ if TYPE_CHECKING:
     )
 
 VPS_COMMAND_PREFIX = "bots.vps"
+_VPS_START_TEXT = "S&tart"
+_BOTS_START_ID = lifecycle_id(BotAction.START)
 
 
 def vps_command_id(bots_command_id: str) -> str:
@@ -37,9 +40,22 @@ def vps_command_id(bots_command_id: str) -> str:
 
 
 def vps_commands(route: str) -> tuple[CommandContribution, ...]:
-    """The Bots tab's commands at `route`, under the VPS tab's ids."""
+    """The Bots tab's commands at `route`, under the VPS tab's ids.
+
+    The VPS tab does not carry unsaved edits with Start (`BUG-284`, decision D2),
+    so its Start command is labelled ``S&tart`` rather than ``Save and s&tart``
+    (keeping ``T`` free of ``&Save bot``'s ``S``).
+    """
     return tuple(
-        replace(command, command_id=vps_command_id(command.command_id))
+        replace(
+            command,
+            command_id=vps_command_id(command.command_id),
+            text=(
+                _VPS_START_TEXT
+                if command.command_id == _BOTS_START_ID
+                else command.text
+            ),
+        )
         for command in bots_commands(route)
     )
 

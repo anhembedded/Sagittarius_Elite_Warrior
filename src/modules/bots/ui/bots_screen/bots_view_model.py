@@ -137,6 +137,8 @@ class BotsViewModel(StatusMessageViewModel):
         self.action_in_flight = False
         self.new_bot_unavailable = ""
         self.add_to_vps_unavailable = ""
+        #: Why Start cannot carry unsaved edits in this tab (`BUG-284`); empty in the Bots tab.
+        self.start_with_edits_unavailable = ""
         self._log: deque[str] = deque(maxlen=LOG_LIMIT)
         #: What the log's source says of itself (the VPS tab: the age of the last line, a refusal); empty in the Bots tab.
         self.log_note = ""

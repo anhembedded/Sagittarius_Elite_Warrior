@@ -12,6 +12,10 @@ from __future__ import annotations
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.backtest_workbenches import (
     BacktestWorkbenches,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bot_action_rules import (
+    ActionAvailability,
+    BotAction,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bot_chart_host import (
     BotChartHost,
 )
@@ -60,7 +64,20 @@ class DetailEffects:
         self._model.set_readiness(
             readiness, self._step.state, self._fixes.available(readiness)
         )
-        self._model.set_availability(detail.availability if detail else {})
+        availability = dict(detail.availability) if detail else {}
+        if (
+            self._model.start_with_edits_unavailable
+            and (start := availability.get(BotAction.START)) is not None
+            and start.enabled
+        ):
+            availability[BotAction.START] = (
+                ActionAvailability(False, self._model.start_with_edits_unavailable)
+                if self._selected.edited is not None
+                else ActionAvailability(
+                    True, "Start this bot with its saved parameters."
+                )
+            )
+        self._model.set_availability(availability)
         self._charts.draw(detail.overlay if detail else None)
         self._model.set_chart_note(detail.overlay_note if detail else "")
         panel = self._selected.panel
