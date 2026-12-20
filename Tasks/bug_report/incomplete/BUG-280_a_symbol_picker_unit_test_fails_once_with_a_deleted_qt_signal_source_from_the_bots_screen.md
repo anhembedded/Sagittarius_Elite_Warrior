@@ -34,3 +34,8 @@ Not run.
 
 ## Suggested next steps
 Find the first run where it fails: search recent `gate (Unit)` artifact logs for `Signal source has been deleted`; run `tests/unit/modules/bots/ui/bots_screen` followed by `tests/unit/support/ui_kit/symbol_picker` in one process, repeated, with `-p no:randomly` and with the same worker split as CI; read how `detail_effects.py` connects to the view model and whether `shutdown()` or the widget's `destroyed` signal disconnects it (`pitfalls/ui.md`). Do not skip or retry the test (`ci-rule.md` §3).
+
+## Second occurrence and a local reproduction (2026-12-20, the author of PR #800, head `8abf13b`)
+- `gate (Unit)` failed once with the same exception, blamed on `tests/unit/support/charting/test_chart_card.py::test_chart_card_ohlc_lookup_for_crosshair` (worker gw1; the artifact `ci-local-logs-Unit`, `RuntimeError: Signal source has been deleted` from `detail_effects.py` `refresh` → `bots_view_model.py` `set_facts`). The change under review touched no test of the chart card or the symbol picker.
+- **Reproduced on `master-warrior` at `d84a3f6`, with none of that PR's files:** one process running `tests/unit/shell tests/unit/architecture tests/unit/modules/bots/ui tests/unit/presentation` printed this exception 8 times and blamed arbitrary architecture tests (the failed ones in that run: four `tests/unit/architecture` guards). The victim is whichever test next spins the Qt loop; the leak is a callback (`refresh_detail`, a presenter's timer or relay) of a bots-screen presenter whose view model was deleted with its view. So the cause is in the order of the tests and the presenter's teardown, not in the victim. Root cause and fix still pending.
+

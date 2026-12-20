@@ -22,6 +22,7 @@ Status: Current
 4. The host's own gate creates the bot as a DRAFT and the app tells the host's words in the status line and a toast.
 5. The actor opens the VPS Bots tab: the bot is in its list with the host's own Checks, run against the host's account.
 6. The actor presses Start there; for a mainnet venue the tab asks the actor to type the venue's word, and the host judges it.
+7. To see why a new bot waits for its first reads, the actor chooses View → Host reads in the VPS tab: a read-only window shows each venue's budget and hold, the reads in the order the host takes them, and each bot's last reads, with the age of the host's file; it says so when the host publishes no queue or the link is down.
 
 ## 4. What must be true afterwards
 - The host holds one new bot in DRAFT with the same definition; nothing ran and no order was placed.
@@ -57,5 +58,6 @@ Status: Current
 | A host of another build is refused and the line says what to run | `tests/unit/shell/vps_link/test_a_host_of_another_build_is_told_on_the_line.py` | unit |
 | The VPS tab is the Bots screen's classes on the host | `tests/unit/shell/vps_link/test_the_vps_screen_is_the_bots_screen_on_the_host.py` | unit |
 | A lost command is settled from the host's record, never re-run | `tests/unit/shell/vps_link/test_a_lost_command_is_settled_from_the_hosts_record.py` | unit |
+| View → Host reads opens the queue window from the VPS tab; the window's states and the host's published queue over the bridge | `tests/unit/shell/vps_link/test_the_vps_tab_opens_the_host_reads_panel.py`, `tests/unit/modules/bots/ui/test_host_reads_panel.py`, `tests/unit/shell/vps_link/test_link_host_world_queue.py` | unit |
 | The VPS tab opens no connection to the exchange | `tests/unit/shell/vps_link/test_the_vps_tab_opens_no_connection_to_the_exchange.py` | unit |
 | **The user runs it:** with a real host, add a bot from the Bots tab, open the VPS tab and see it in DRAFT with the host's Checks, then Start it on a testnet | — | manual |

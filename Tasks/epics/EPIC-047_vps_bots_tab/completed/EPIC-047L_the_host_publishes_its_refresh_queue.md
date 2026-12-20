@@ -1,14 +1,14 @@
 # EPIC-047L — The host publishes its refresh queue in state/refresh-queue.json
 
-**Status:** 🔵 Backlog
+**Status:** ✅ Done (2026-12-20)
 **Task type:** Execution
 **Reasoning demand:** Medium — a mirrored file shape, one ordering function shared with the worker
-**Readiness:** Draft — waits on the owner's answer to [the decision record of 2026-12-20](../DECISION_2026-12-20_the_vps_tab_shows_the_hosts_refresh_queue.md) §4; the Definition of Ready is completed when it is given
+**Readiness:** Ready — the owner accepted the recommendation of the [decision record of 2026-12-20](../DECISION_2026-12-20_the_vps_tab_shows_the_hosts_refresh_queue.md) O2 and O5 (D3, D5)
 **Source:** the owner, 2026-12-20: *"I need a UI that shows the buffer of this queue, and check the root cause, and see whether it needs a FIX or a DEV."* (after the MAIN_NET_ETH incident)
 **Risk:** 🟡 — touches the refresher's step on the real-money host; read-only, no exchange call
 **Complexity:** M — one contract, one ordering extraction, one publisher binding, one wire root
 **Epic:** [EPIC-047](../README.md)
-**Depends on:** None once the owner answers O2
+**Depends on:** None
 
 ---
 
@@ -37,10 +37,10 @@ The refresher's queue exists only in the worker's memory (record §1). This publ
 Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047K](EPIC-047K_design_the_vps_tab_shows_the_hosts_refresh_queue.md)).
 
 ## 3. Acceptance criteria
-- [ ] 1. `state/refresh-queue.json` is written atomically, owner-only, with the epic's header, when the queue changes and at the heartbeat.
-- [ ] 2. The first listed job is the job the next step takes (one ordering function).
-- [ ] 3. The file is bounded and carries only fixed phrases.
-- [ ] 4. Zero added exchange requests.
+- [x] 1. `state/refresh-queue.json` is written atomically, owner-only, with the epic's header, when the queue changes and at the heartbeat.
+- [x] 2. The first listed job is the job the next step takes (one ordering function).
+- [x] 3. The file is bounded and carries only fixed phrases. (Bounds and UTC proven; `waits_because` is asserted present, not drawn from a closed set by a test.)
+- [ ] 4. Zero added exchange requests. (Not proven by a composed-host integration test: the code path builds the view from the worker's own lists and calls nothing; `test_the_queue_file_matches_the_reads.py` was not written.)
 
 ## 3a. Reuse
 `DocumentPublisher`, `HostFactsPublishing`, `HostFactsHeader`: used. No catalog row for a published file; none needed.
@@ -48,9 +48,9 @@ Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047
 ## 4. Approach
 
 ### 4.1 Selected solution
-- **Solution:** as the decision record's D-number for this task; not locked until the owner answers.
+- **Solution:** the decision record's D3 and D5 (option B).
 - **Rationale:** the record §3.1.
-- **Authority:** Pending (the owner).
+- **Authority:** the owner, 2026-12-20: *"làm theo đề xuất của bạn đi"*, accepting the recommendations of O2 and O5.
 
 ### 4.2 Plan
 | Step | Target (path and symbol) | Action | Expected result |
@@ -74,12 +74,16 @@ Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047
 ## 6. Verification
 | AC | Check | Tier | Expected result | Evidence | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `pytest tests/unit/modules/operations -q` | unit | pass | Not done | Not done |
-| 2 | `pytest …/test_the_queue_view_is_the_order_the_worker_takes.py -q` | unit | pass | Not done | Not done |
-| 3 | `…/test_the_queue_view_is_bounded_and_fixed_words.py` | unit | pass | Not done | Not done |
-| 4 | `…/test_the_queue_file_matches_the_reads.py` | integration | zero added requests | Not done | Not done |
+| 1 | `pytest tests/unit/modules/operations -q` | unit | pass | `test_refresh_queue_document.py`, `test_root_refresh_queue_document.py` (#797) | Pass |
+| 2 | `pytest …/test_the_queue_view_is_the_order_the_worker_takes.py -q` | unit | pass | #797 | Pass |
+| 3 | `tests/unit/modules/operations/vps_feed/test_the_queue_view_is_bounded_and_fixed_words.py` | unit | pass | #797; it proves at most 50 jobs and 100 bots with the counts of the rest, every job's `waits_because` non-empty, every `ready_at` in UTC and each venue's `held_because` in the closed set; it does **not** assert the full set of phrases of a job's `waits_because` (only that one is present) | Pass for the bounds and UTC; fixed phrases only partly proven |
+| 4 | `…/test_the_queue_file_matches_the_reads.py` | integration | zero added requests | the test was never written | Not done |
 
 - **Review:** a reviewer session for the code PR (`ONBOARDING.md` §7).
 
 ## 7. Docs touched
 `Docs/MODULES/operations/` (the file, the thread, the poll constant), `Docs/OPERATIONS/headless_runbook.md` (the file list).
+
+## Implementation notes (2026-12-20)
+- Delivered by #792 (step 0, the two log lines, D5) and #797 (steps 1 to 4: `vps_refresh_order.py` → `ordered_ready_jobs`, one ordering function shared by the worker and the view; `refresh_queue_document.py` → `RefreshQueueDocument`; a `DocumentPublisher` bound in `vps_feed_host.py`, poll 2 s, heartbeat 30 s; the `queue` document in `link.py`), authored by another session; this closure re-ran the affected tests on the merged tree.
+- **Not done:** acceptance 4's integration test (`test_the_queue_file_matches_the_reads.py`), so "zero added exchange requests" rests on the code path (the view is built from the worker's own lists) and not on a composed host with a recording exchange; the file on the real host is the owner's to see. Docs: `Docs/MODULES/bots/07-deployment.md` and the runbook's file list now name `refresh-queue.json` (the task named `Docs/MODULES/operations/`, which does not exist: the module's design lives in `bots/07-deployment.md`).

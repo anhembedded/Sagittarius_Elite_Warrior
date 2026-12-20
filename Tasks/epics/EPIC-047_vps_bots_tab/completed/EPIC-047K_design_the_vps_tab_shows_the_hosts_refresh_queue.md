@@ -1,6 +1,6 @@
 # EPIC-047K — Design: the VPS tab shows the host's refresh queue
 
-**Status:** 🟡 In review (2026-12-20) — the design is written; it ends at the owner's answer to the record's §4
+**Status:** ✅ Done (2026-12-20) — the design is written and the owner answered the record's §4 (D2 and `BUG-283` option B excepted, see the record's header)
 **Task type:** Design
 **Reasoning demand:** High — two mechanisms in one incident (a race and an ordering), a new published file, a UI over it, and a FIX/DEV verdict the owner asked for
 **Readiness:** Ready — a Design task chooses; its options are in the record and the owner's answer closes it
@@ -62,7 +62,7 @@ Checked `.claude/rules/capabilities.md`: `HeadlineStrip`, `StateBadge`, `SpecTab
 ### 4.1 Selected solution
 - **Solution:** option B of the record (a file of its own); D1 as a fix on its own; D2 after D3 has measured.
 - **Rationale:** it mirrors four files the epic already ships (P5), adds no verb to the forced-command surface and keeps the bridge read-only (P7: the seam is the document, a second view is another reader).
-- **Authority:** none yet. Proposed; the owner decides (O1 to O3).
+- **Authority:** the owner, 2026-12-20: *"làm theo đề xuất của bạn đi"*, the recommendations of the record's O1, O2, O3 and O5 (the record's header says what that does not decide).
 
 ### 4.2 Plan
 | Step | Target | Action | Expected result |

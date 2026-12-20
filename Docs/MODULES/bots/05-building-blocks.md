@@ -265,9 +265,9 @@ screen is copied or subclassed (`tests/unit/architecture/test_the_vps_tab_is_the
 - `bots/ui/bots_screen/bots_dependencies.py` → `BotsBackend` is what differs between the two tabs as one value: the
   doors (`BotsDependencies`), how the strategy commands are made, what the tab arranges in its view, and the binder its
   commands go through. `backend_for(container)` builds this computer's; with an `IVpsTab` in the container it builds the
-  VPS tab's from `vps_backend.py` → `vps_dependencies`, `vps_arrangement`, `vps_binder`.
+  VPS tab's from `vps_backend.py` → `vps_dependencies`, `vps_arrangement`, `vps_binder`. The tab's one command of its own, View → Host reads (`host_reads/host_reads_command.py` → `host_reads_command`, contributed beside the twins of the Bots commands in `shell/vps_tab/vps_tab_screen.py`), is bound by `host_reads/host_reads_opener.py` → `HostReadsOpener`, which `vps_binder` calls and `vps_arrangement` hands the view; it opens `HostReadsPanel` and redraws it each second from `IVpsTab.host_world()`.
 - `bots/contracts/i_vps_tab.py` → `IVpsTab` is the port the shell fills: the screen's dispatcher over the link, a candle
-  feed per venue, the line above the tab (`host_line.py` → `HostLine`) and `opened()`, called when the tab is first shown.
+  feed per venue, the line above the tab (`host_line.py` → `HostLine`), the host's published picture read-only (`host_world()`, for the Host reads panel) and `opened()`, called when the tab is first shown.
   It is on the UI-doors allowlist (`architecture-rule.md` §3.1).
 - What the tab turns off, with its reason, never hidden: the Backtest tab (`backtest_workbenches.py` →
   `WorkbenchUnavailableError`; it replays candles from Binance), and New bot while the host is not reachable

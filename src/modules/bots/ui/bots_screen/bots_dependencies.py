@@ -74,6 +74,7 @@ from sagittarius_engine.interfaces.i_thread_manager import IThreadManager
 from .bot_log_feed import BotLogFeed
 from .bots_dialogs import BotsDialogs
 from .bots_view import BotsView
+from .host_reads.host_reads_opener import HostReadsOpener
 from .i_bot_log_feed import IBotLogFeed
 from .venue_candles import venue_candles
 from .vps_backend import (
@@ -195,10 +196,11 @@ def backend_for(container: IContainer) -> BotsBackend:
         return BotsBackend(dependencies, strategies)
     tab = container.resolve(IVpsTab)
     vps = vps_dependencies(tab, dependencies)
+    reads = HostReadsOpener(tab.host_world)
     return BotsBackend(
         vps,
         vps_strategies(vps),
-        vps_arrangement(tab),
-        vps_binder,
+        vps_arrangement(tab, reads),
+        vps_binder(reads),
         vps_log_feed(tab, vps),
     )

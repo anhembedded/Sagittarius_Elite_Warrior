@@ -37,6 +37,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.bots_view import 
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.first_shown import (
     FirstShown,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.host_reads.host_reads_opener import (
+    HostReadsOpener,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.ui.bots_screen.i_bot_log_feed import (
     IBotLogFeed,
 )
@@ -121,8 +124,9 @@ def follow_host_line(view: BotsView) -> None:
     )
 
 
-def vps_arrangement(tab: IVpsTab) -> Callable[[BotsView], None]:
+def vps_arrangement(tab: IVpsTab, reads: HostReadsOpener) -> Callable[[BotsView], None]:
     def arrange(view: BotsView) -> None:
+        reads.belong_to(view)
         follow_host_line(view)
         view.show_host_line(tab.host_line)
         view.model.set_add_to_vps_unavailable(NO_ADD_TO_VPS_HERE)
@@ -168,6 +172,12 @@ def vps_log_feed(
     )
 
 
-def vps_binder(binder: ICommandBinder) -> ICommandBinder:
-    """The tab's commands carry its own ids (`vps_command_ids.py`)."""
-    return PrefixedBinder(binder)
+def vps_binder(reads: HostReadsOpener) -> Callable[[ICommandBinder], ICommandBinder]:
+    """The tab's commands carry its own ids (`vps_command_ids.py`); View -> Host reads, the tab's one command of its own
+    (`EPIC-047M`), is bound beside them."""
+
+    def bound(binder: ICommandBinder) -> ICommandBinder:
+        reads.bind_to(binder)
+        return PrefixedBinder(binder)
+
+    return bound

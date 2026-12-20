@@ -3,7 +3,7 @@
 **Status:** 🔵 Backlog
 **Task type:** Execution
 **Reasoning demand:** High — an ordering change inside the weight ceiling of a real-money host
-**Readiness:** Draft — waits on the owner's answer to [the decision record of 2026-12-20](../DECISION_2026-12-20_the_vps_tab_shows_the_hosts_refresh_queue.md) §4; the Definition of Ready is completed when it is given
+**Readiness:** Blocked — the owner's answer to O3 ([record](../DECISION_2026-12-20_the_vps_tab_shows_the_hosts_refresh_queue.md)) is "after": the order of the asked round is changed only once the Host reads panel and the `[vps-refresh-asked]` lines have shown the real numbers on the host (not yet seen). It changes real-money host behaviour, so it needs the owner's word again with those numbers.
 **Source:** the owner, 2026-12-20: *"I need a UI that shows the buffer of this queue, and check the root cause, and see whether it needs a FIX or a DEV."* (after the MAIN_NET_ETH incident)
 **Risk:** 🟡 — reorders reads of a host whose ceiling guards the exit reserve; spends no more weight
 **Complexity:** S — one ordering, a measurement before and after
@@ -34,7 +34,7 @@ An asked round reads FACTS, CANDLES, PLANNER, FILLS, and the venue's static read
 - **Invariants to preserve:** The ceiling holds at 1, 5 and 20 bots; asked reads stay `ROUTINE`; the sum of weight per asked round is unchanged; a failed FACTS ends the round as today.
 
 ## 2. Evaluation criteria (CR-n)
-Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047K](EPIC-047K_design_the_vps_tab_shows_the_hosts_refresh_queue.md)).
+Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047K](../completed/EPIC-047K_design_the_vps_tab_shows_the_hosts_refresh_queue.md)).
 
 ## 3. Acceptance criteria
 - [ ] 1. A new bot on a venue that holds no rules for its symbol reaches Connected without waiting for CANDLES.
