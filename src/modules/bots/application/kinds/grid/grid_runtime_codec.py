@@ -13,6 +13,14 @@ from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.held_entry_codec import (
+    HeldEntryCodecError,
+    decode_held_entry,
+    encode_held_entry,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.held_entry_record import (
+    HeldEntryRecord,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_store import JsonValue
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.grid.grid_level_fsm_matrix import (
     LevelState,
@@ -63,6 +71,7 @@ def encode_runtime(runtime: GridRuntime) -> dict[str, JsonValue]:
         "sell_base_on_stop": runtime.sell_base_on_stop,
         **_entry_side_key(runtime),
         **_protective_stops_key(runtime),
+        **_held_entry_key(runtime),
     }
 
 
@@ -106,6 +115,9 @@ def decode_runtime(data: Mapping[str, JsonValue]) -> GridRuntime:
         entry_side=_entry_side(data),
         # Absent from a file an earlier build wrote, and from every Spot one: none standing.
         protective_stops=_protective_stops(data),
+        # Absent from a file an earlier build wrote, and from every bot that holds no entry order
+        # on the exchange: a sampled bot (`EPIC-049C`, decision D15).
+        held_entry=_held_entry(data),
     )
 
 
@@ -253,6 +265,23 @@ def _protective_stops(data: Mapping[str, JsonValue]) -> tuple[ProtectiveStop, ..
             for entry in _list(data, "protective_stops")
         )
     )
+
+
+def _held_entry_key(runtime: GridRuntime) -> dict[str, JsonValue]:
+    """The held entry, written only when there is one, so a runtime that holds none reads and
+    writes exactly what it did before `EPIC-049C`."""
+    if runtime.held_entry is None:
+        return {}
+    return {"held_entry": encode_held_entry(runtime.held_entry)}
+
+
+def _held_entry(data: Mapping[str, JsonValue]) -> HeldEntryRecord | None:
+    if "held_entry" not in data:
+        return None
+    try:
+        return decode_held_entry(_mapping(data["held_entry"], "held entry"))
+    except HeldEntryCodecError as unreadable:
+        raise GridRuntimeCodecError(f"held_entry: {unreadable}") from None
 
 
 def _optional(value: Decimal | None) -> str | None:
