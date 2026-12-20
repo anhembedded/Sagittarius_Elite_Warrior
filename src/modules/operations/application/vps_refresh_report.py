@@ -9,6 +9,7 @@ that failed (`ExchangeBotReadRefresh`), never an exchange's own words, which may
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, field
 
 from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
     TradingVenue,
@@ -20,6 +21,38 @@ logger = logging.getLogger("App.Operations.VpsRefresh")
 SUMMARY_EVERY_READS = 50
 
 
+@dataclass(slots=True)
+class AskedRoundTrace:
+    """Timings and costs recorded for one asked-for round, logged once when it ends (`D5`)."""
+
+    queued_at_s: float
+    entries: list[str] = field(default_factory=list)
+    waits: dict[str, tuple[float, str]] = field(default_factory=dict)
+
+    def note_wait(self, kind: str, wait_s: float, reason: str) -> None:
+        if kind not in self.waits:
+            self.waits[kind] = (wait_s, reason)
+
+    def note_read(self, kind: str, now_s: float, cost: int, *, measured: bool) -> None:
+        elapsed = now_s - self.queued_at_s
+        origin = "measured" if measured else "planned"
+        wait = self.waits.pop(kind, None)
+        if wait is None:
+            self.entries.append(f"{kind} +{elapsed:.1f} s ({cost} weight {origin})")
+        else:
+            self.entries.append(
+                f"{kind} +{elapsed:.1f} s ({cost} weight {origin}, waited {wait[0]:.1f} s: {wait[1]})"
+            )
+
+    def format_parts(
+        self, now_s: float, *, facts_failed: bool
+    ) -> tuple[float, str, str]:
+        total = now_s - self.queued_at_s
+        outcome = "stopped: facts failed" if facts_failed else "done"
+        body = ", ".join(self.entries) if self.entries else "no reads"
+        return total, body, outcome
+
+
 class RefreshReport:
     def __init__(self, ceiling_pct: float) -> None:
         self._ceiling_pct = ceiling_pct
@@ -28,6 +61,65 @@ class RefreshReport:
         self._too_dear: set[TradingVenue] = set()
         self._reads = 0
         self._spent = 0
+        self._window_started_s: float | None = None
+        self._booted = False
+        self._seen_bots: set[str] = set()
+        self._asked_traces: dict[str, AskedRoundTrace] = {}
+
+    def sync_bots(self, bot_ids: set[str]) -> None:
+        """Log newly added bots after startup and drop traces for deleted bots (`D5`)."""
+        if self._booted:
+            for bot_id in sorted(bot_ids - self._seen_bots):
+                self.bot_known(bot_id)
+        else:
+            self._booted = True
+        self._seen_bots = set(bot_ids)
+        for gone in self._asked_traces.keys() - bot_ids:
+            del self._asked_traces[gone]
+
+    def start_asked(self, bot_id: str, now_s: float) -> None:
+        self._asked_traces[bot_id] = AskedRoundTrace(queued_at_s=now_s)
+
+    def note_asked_wait(
+        self, bot_id: str, kind: str, wait_s: float, reason: str
+    ) -> None:
+        if (trace := self._asked_traces.get(bot_id)) is not None:
+            trace.note_wait(kind, wait_s, reason)
+
+    def note_asked_read(
+        self, bot_id: str, kind: str, now_s: float, cost: int, *, measured: bool
+    ) -> None:
+        if (trace := self._asked_traces.get(bot_id)) is not None:
+            trace.note_read(kind, now_s, cost, measured=measured)
+
+    def finish_asked(self, bot_id: str, now_s: float, *, facts_failed: bool) -> None:
+        if (trace := self._asked_traces.pop(bot_id, None)) is not None:
+            self.asked_finished(bot_id, trace, now_s, facts_failed=facts_failed)
+
+    def bot_known(self, bot_id: str) -> None:
+        """One INFO line when a bot added after startup is first seen by the refresher (`D5`)."""
+        logger.info(
+            "[vps-refresh] bot %s is known to the refresher [vps-refresh-known]",
+            bot_id,
+        )
+
+    def asked_finished(
+        self,
+        bot_id: str,
+        trace: AskedRoundTrace,
+        now_s: float,
+        *,
+        facts_failed: bool,
+    ) -> None:
+        """One INFO line when an asked-for round ends (`D5`)."""
+        total, body, outcome = trace.format_parts(now_s, facts_failed=facts_failed)
+        logger.info(
+            "[vps-refresh] %s: queued %.1f s ago; %s; %s [vps-refresh-asked]",
+            bot_id,
+            total,
+            body,
+            outcome,
+        )
 
     def read(self, key: str, kind: str, problem: str, read_at: object) -> None:
         """One read of `kind` for `key` (a bot id or a venue) ended: `problem` is empty when it was read."""
@@ -74,14 +166,19 @@ class RefreshReport:
                 venue.value,
             )
 
-    def spent(self, weight: int) -> None:
+    def spent(self, weight: int, now_s: float) -> None:
+        if self._window_started_s is None:
+            self._window_started_s = now_s
         self._reads += 1
         self._spent += weight
         if self._reads % SUMMARY_EVERY_READS == 0:
+            span_s = max(0.0, now_s - self._window_started_s)
             logger.info(
-                "[vps-refresh] %d reads for the tab spent %d weight since the last line (ceiling %.0f %% of the venue's minute) [vps-refresh-summary]",
+                "[vps-refresh] %d reads for the tab spent %d weight in %.0f s since the last line (ceiling %.0f %% of the venue's minute) [vps-refresh-summary]",
                 self._reads,
                 self._spent,
+                span_s,
                 self._ceiling_pct,
             )
             self._reads = self._spent = 0
+            self._window_started_s = now_s
