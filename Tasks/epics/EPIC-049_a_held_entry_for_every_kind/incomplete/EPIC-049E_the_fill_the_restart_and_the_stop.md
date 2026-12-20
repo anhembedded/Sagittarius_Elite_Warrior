@@ -3,13 +3,13 @@
 **Status:** 🔵 Backlog
 **Task type:** Execution
 **Reasoning demand:** High — the fill path, the unprotected window, the restart races
-**Readiness:** Draft — waits on O1 (position below the range), O2 (partial-fill rule), O5 and 049D
+**Readiness:** Draft — O1 and O2 are answered (D18, D19); waits on O1b (the price returns into the range; `on_range_exit = close`), O5 and 049D
 **Source:** the owner, 2026-12-20: *"bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại"* — "a bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again"
 **Risk:** 🔴 — opens positions and closes them
 **Complexity:** L
 **Epic (optional):** [EPIC-049](../README.md)
 **SPEC (optional):** [`SPEC-014`](../../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md)
-**Depends on:** 049D; O1, O2
+**Depends on:** 049D; O1b, O5
 
 ---
 
@@ -36,7 +36,7 @@ D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop fir
 ### 1.4 Scope
 - **In scope:** the held-opening variant, the partial rule, the reconcile and stop branches, their tests
 - **Out of scope:** Futures shapes, the replay, the words
-- **Invariants to preserve:** the owner's O1/O2 answers written into this contract before it is `Ready`; a fill is booked once by trade id; `STOPPED` only when the entry's status is terminal
+- **Invariants to preserve:** D18 and D19 as the owner decided them (a position below the range is left alone, only a stop loss acts; the order is removed only when completely filled; no timer, no fraction) and O1b written into this contract before it is `Ready`; `may_hold_exposure` is true for a waiting bot whose record has executed quantity, and `_holds_something` does not refuse the held entry's own fill; a fill is booked once by trade id; `STOPPED` only when the entry's status is terminal
 
 ## 2. Evaluation criteria (CR-n)
 | ID | Criterion | Target and measurement | Addresses |
@@ -46,7 +46,7 @@ D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop fir
 
 ## 3. Acceptance criteria
 - [ ] 1. A full fill moves the bot to `RUNNING` with a ladder over the holding.
-- [ ] 2. A partial fill follows the owner's rule O2.
+- [ ] 2. A partial fill keeps the rest resting, holds exposure under the stop loss, lays no ladder until the order has filled completely and alerts once then hourly (D19); a full fill below the range raises no `entry_filled` and the position is left alone (D18).
 - [ ] 3. A restart with a filled, partial, cancelled or unreadable entry follows §5; the `entry_filled` cell is taken inside the reconcile after the lease, the budget and the explained exposure.
 - [ ] 3a. A fill that arrives while the bot is `HALTED` or `ERROR` is booked by trade id without a transition and alerted; a halt or switch-off whose cancel is not confirmed keeps the record `ENDING` and says an order may still stand.
 - [ ] 4. Stop and `switch_off` cancel the entry, read its status and never report `STOPPED` early.
@@ -70,7 +70,7 @@ D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop fir
 
 ### 4.3 Conditional handling and stop conditions
 - **Pre-authorised fallbacks:** None: any deviation is a stop condition
-- **Stop conditions:** The owner's O1/O2 answers are missing (this task stays Draft).
+- **Stop conditions:** O1b is unanswered (this task stays Draft).
 
 ## 5. Changes, per file
 | File | Change |

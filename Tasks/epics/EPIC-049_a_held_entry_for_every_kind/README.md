@@ -16,7 +16,8 @@
 1. 🟢 The capability is common to every kind with a limit-style trigger (owner, 2026-12-20).
 2. 🟢 The held entry still fills below the range's lower edge (owner: "vẫn khớp").
 3. 🟢 The order may fill while no host runs (owner: "OK").
-4. Everything else is 🔵 Proposed or ❓ Open in the decision record: three owner questions (O1 position below range, O2 partial fill, O3 a manual cancel), the testnet requirement (O4), the scope confirmation (O5) and a bot that cannot verify its order (O6).
+4. 🟢 (2026-12-20, the owner's answers): a position held below the range is left alone, only a stop loss acts (D18); the entry order is removed only when completely filled, a better-price fill is fine (D19); a cancel the bot did not ask for is never replaced (D20); the owner creates the testnet keys (D21).
+5. Everything else is 🔵 Proposed or ❓ Open: what happens when the price returns into the range (O1b), the scope confirmation (O5, "tui ko hiểu": re-asked in plain words), a bot that cannot verify its order (O6) and the held ladder the owner suggested (O7).
 
 ## 2. Goals — measurable
 | Metric | Today (measured 2026-12-20, `b87f2b3`) | When the epic is done |
@@ -45,7 +46,7 @@
 ## 4. Phase exit criteria
 | Phase | Required outcome | Evidence required to close |
 | :--- | :--- | :--- |
-| 0 — design | The owner confirms the scope in their own words and answers O1–O6 | The answers recorded in the decision record. Not run |
+| 0 — design | The owner confirms the scope in their own words and answers O1b, O5, O6 and O7 | The answers recorded in the decision record. Not run |
 | 1 — the probe | R1–R10 each with a verdict | `derisk/R*.md`, run by the owner. Not run |
 | 2 — the Spot slice | A Spot Grid holds, checks and replaces its entry; fill to ladder; the sampled fallback | 049D and 049E's tests, both gate logs, the testnet rows R2, R4–R8 recorded |
 | 3 — Futures, replay, surfaces | Futures LONG and SHORT; parity; words and docs | 049F–049H's tests and frames |

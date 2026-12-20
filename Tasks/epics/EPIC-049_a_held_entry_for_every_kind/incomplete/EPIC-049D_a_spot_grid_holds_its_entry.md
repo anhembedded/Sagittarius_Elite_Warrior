@@ -3,13 +3,13 @@
 **Status:** 🔵 Backlog
 **Task type:** Execution
 **Reasoning demand:** High — real-money placement, races, weight
-**Readiness:** Draft — waits on 049B's verdicts, 049C, and O3, O5
+**Readiness:** Draft — waits on 049B's verdicts, 049C, and O5, O6
 **Source:** the owner, 2026-12-20: *"bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại"* — "a bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again"
 **Risk:** 🔴 — the first order the bot places while waiting
 **Complexity:** L
 **Epic (optional):** [EPIC-049](../README.md)
 **SPEC (optional):** [`SPEC-014`](../../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md)
-**Depends on:** 049B's R1 and R2 verdicts (the duplicate-id behaviour and the price filters), 049C; O3, O6
+**Depends on:** 049B's R1 and R2 verdicts (the duplicate-id behaviour and the price filters), 049C; O5, O6
 
 ---
 

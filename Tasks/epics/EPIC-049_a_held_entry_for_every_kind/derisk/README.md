@@ -5,7 +5,7 @@
 | Document type | De-risk: throwaway experiments that confirm or overturn the provisional decisions |
 | Epic | EPIC-049 — a bot whose trigger is a limit holds its entry as an order on the exchange |
 | Version | 0.1 (Draft) |
-| Status | **No experiment has run.** The owner's host has mainnet keys only |
+| Status | **No experiment has run.** The owner's host has mainnet keys only; the owner will create the testnet keys and tell the author session when they are enrolled |
 | Inputs | [charter](../charter/README.md) v0.1 · code at `b87f2b3` |
 | Next step | The owner answers O4 (testnet keys or the mainnet minimum-size alternative); task 049B runs the rows |
 
@@ -17,7 +17,7 @@
 
 ---
 
-## What the owner must create (O4, option A, recommended)
+## What the owner must create (O4: the owner said on 2026-12-20 "tui sẽ tao key test net", "I will create testnet keys")
 1. **A Spot-testnet key pair** and **a Futures-testnet key pair**, one per venue under test (`TradingVenue.SPOT_TESTNET`, `TradingVenue.FUTURES_TESTNET`), enrolled the way a mainnet key is, with no withdrawal permission, and funded with the testnets' play money (the testnets' own faucet process is ⚠️ not verified here).
 2. Nothing on mainnet is needed for the rows marked *no order*; the rows marked *places an order* need either the testnet keys or, if the owner picks the alternative of O4, a few orders of the venue's **minimum notional** on mainnet at prices far from the market that cannot fill (the fill rows R4–R6 then stay unproven).
 3. The first mainnet bot that holds an entry is the owner's decision after R1–R10 have verdicts; it uses a small capital.

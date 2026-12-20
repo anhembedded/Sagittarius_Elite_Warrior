@@ -18,7 +18,7 @@ gantt
 
     section Phase 0 - design
     049A design and decision record       :active,  a1, 2026-12-20, 1d
-    Owner confirms scope and answers O1-O6 :crit,    g0, after a1, 3d
+    Owner confirms scope and answers O1b, O5-O7 :crit,    g0, after a1, 3d
     Phase 0 exit check                    :milestone, m0, after g0, 0d
 
     section Phase 1 - the probe
@@ -68,5 +68,5 @@ gantt
 | Blocker / Dependency | Impacted Tasks | Resolution / Owner | Status |
 | :--- | :--- | :--- | :--- |
 | Owner confirms scope in their own words (O5) | 049C–049H | Owner | 🟡 Open |
-| O1 position below the range; O2 partial-fill rule; O3 manual cancel | 049E; 049E; 049C–049D | Owner | 🟡 Open |
-| Testnet keys or the mainnet minimum-size alternative (O4) | 049B and every slice that proves a fill | Owner creates keys | 🟡 Open |
+| O1b the price returns into the range; O6 a bot that cannot verify its order; O7 held ladder (O1, O2, O3 answered 2026-12-20) | 049E; 049D; later slice | Owner | 🟡 Open |
+| Testnet keys (the owner will create them, O4 answered 2026-12-20) | 049B and every slice that proves a fill | Owner creates and enrols the keys, then tells the author session | 🟡 Open |
