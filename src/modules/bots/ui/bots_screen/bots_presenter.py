@@ -26,7 +26,6 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.list_bots im
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_command_result import (
     BotCommandResult,
-    BotRefusal,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_snapshot import (
     BotSnapshot,
@@ -56,7 +55,7 @@ from .bot_action_rules import BotAction
 from .bot_actions_coordinator import BotActionsCoordinator
 from .bot_changes_feed import BotChangesFeed
 from .bot_chart_host import BotChartHost
-from .bot_commands import PendingAction, command_for
+from .bot_commands import PendingAction, command_for, refuse_start
 from .bot_venues import BotVenues
 from .bots_command_binding import bind_bots_commands
 from .bots_dependencies import BotsBackend, backend_for
@@ -290,30 +289,13 @@ class BotsPresenter(CommandPresenter):
         bot = self._model.selected
         if bot is None or self._busy():
             return
-        action = BotAction(value)
         self._selected.read_editor()
-        if (
-            action is BotAction.START
-            and self._model.start_with_edits_unavailable
-            and self._selected.edited is not None
-        ):
-            # Refuse before `command_for` asks the real-money question (`BUG-284`).
-            label = f"{value} {bot.name}"
-            reason = self._model.start_with_edits_unavailable
-            self._model.set_status(f"{label}: not done.", True)
-            self._failures.command_refused(
-                label,
-                BotCommandResult.refused(
-                    BotRefusal.PARAMETERS_REFUSED, reason, bot.bot_id
-                ),
-                "",
-            )
-            logger.info("Bots screen: %s %s", label, "refused")
-            self._refresh_detail()
+        a, e = BotAction(value), self._selected.edited
+        if refuse_start(a, bot, e, self._model, self._failures, self._refresh_detail):
             return
-        command = command_for(action, bot, self._dialogs, self._selected.edited)
-        if command is not None:
-            self._begin(PendingAction(f"{value} {bot.name}", action), command)
+        cmd = command_for(a, bot, self._dialogs, e)
+        if cmd is not None:
+            self._begin(PendingAction(f"{value} {bot.name}", a), cmd)
 
     def bind_commands(self, binder: ICommandBinder) -> None:
         binder = self._binder_of(binder)

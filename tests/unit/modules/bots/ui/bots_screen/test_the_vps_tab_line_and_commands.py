@@ -145,9 +145,7 @@ def test_detail_effects_disables_start_on_unsaved_edits_in_the_vps_tab() -> None
     detail.availability = {BotAction.START: ActionAvailability(False, "not ready")}
     selected.edited = {"lower": "1"}
     effects.refresh()
-    assert model.availability[BotAction.START] == ActionAvailability(
-        False, "not ready"
-    )
+    assert model.availability[BotAction.START] == ActionAvailability(False, "not ready")
 
 
 def test_start_with_unsaved_edits_refuses_before_asking_for_real_money() -> None:
