@@ -7,7 +7,7 @@
 | Version | 0.1 (Draft) |
 | Status | The direction is the owner's (2026-12-20); the owner confirmed only the probe and the seam (O5 = B); the slices that place orders wait for O5b, asked after the probe's verdicts |
 | Origin | The owner's words, quoted in the [README](../README.md) and the decision record §2 |
-| Next step | De-risk (the probe), then the owner's answers to O1–O6 |
+| Next step | De-risk (the probe), then the owner's O5b (O1–O4, O1b, O6 and O7 are answered) |
 
 **Revision history**
 
@@ -55,7 +55,7 @@ A bot with a limit-style trigger samples the price and can miss a wick (fact: BU
 | G2 | The partial-fill behaviour | settled by the owner 2026-12-20: remove the order only when completely filled (D19) | owner (answered) |
 | G3 | What a manual cancel means | settled by the owner 2026-12-20: never replace (D20) | owner (answered, O3) |
 | G4 | Testnet or mainnet minimum size | see the decision O4 | owner |
-| G5 | A bot that cannot verify its order for long | keep the gate off and alert · cancel by id then re-arm · halt | owner (O6) |
+| G5 | A bot that cannot verify its order for long | settled by the owner 2026-12-20: retry every 30 minutes with the gate off (D23) | owner (answered, O6) |
 
 ## 5. Constraints and assumptions
 ### 5.1 Constraints

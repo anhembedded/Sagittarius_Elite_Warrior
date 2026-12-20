@@ -9,7 +9,7 @@
 **Complexity:** M
 **Epic (optional):** [EPIC-049](../README.md)
 **SPEC (optional):** [`SPEC-014`](../../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md)
-**O6:** the verdict function's `unread` row implements O6's recommended default (nothing acts, the sampled gate stays off); the long-unread policy (a retry of the status read every 30 minutes and an alert at each unread retry, D23: the owner's "retry mỗi 30 phút") is 049D's.
+**O6:** the verdict function's `unread` row implements D23's base (nothing acts on unread, the sampled gate stays off); the long-unread policy (a retry of the status read every 30 minutes and an alert at each unread retry, D23: the owner's "retry mỗi 30 phút") is 049D's.
 **Depends on:** 049A accepted
 
 ---

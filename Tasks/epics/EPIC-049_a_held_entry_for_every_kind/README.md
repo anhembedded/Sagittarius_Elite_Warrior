@@ -38,7 +38,7 @@
 | [EPIC-049A](incomplete/EPIC-049A_the_design_of_a_held_entry.md) | The design: decision record, options, owner questions, task contracts | Elite | None | 🟢 | In progress (pull request open) |
 | [EPIC-049B](incomplete/EPIC-049B_the_probe_on_the_exchange.md) | The probe: ten rows on the exchange, run by the owner, verdicts recorded | Elite | 049A accepted; O4 answered | 🟡 | Planned (Draft) |
 | [EPIC-049C](incomplete/EPIC-049C_the_seam_the_record_and_the_verdict.md) | The port, the record, its matrix and the verdict function, proved on the fake exchange | Elite | 049A accepted (O5 = B confirmed it) | 🟡 | Planned (Draft) |
-| [EPIC-049D](incomplete/EPIC-049D_a_spot_grid_holds_its_entry.md) | A Spot Grid arms, checks, replaces and cancels its held entry; the sampled gate is the fallback | Elite | 049B (its R2 verdict), 049C; O3, O6 | 🔴 | Planned (Draft) |
+| [EPIC-049D](incomplete/EPIC-049D_a_spot_grid_holds_its_entry.md) | A Spot Grid arms, checks, replaces and cancels its held entry; the sampled gate is the fallback | Elite | 049B (its R2 verdict), 049C; O5b | 🔴 | Planned (Draft) |
 | [EPIC-049E](incomplete/EPIC-049E_the_fill_the_restart_and_the_stop.md) | The fill transition, the ladder over the holding, the partial-fill behaviour of D19, the restart, the Stop and the switch-off | Elite | 049D; O1, O2 | 🔴 | Planned (Draft) |
 | [EPIC-049F](incomplete/EPIC-049F_a_futures_grid_holds_its_entry.md) | The Futures shapes (LONG and SHORT), the stop placed first, the position-mode and margin facts | Elite | 049E | 🔴 | Planned (Draft) |
 | [EPIC-049G](incomplete/EPIC-049G_the_replay_enters_where_the_live_bot_enters.md) | The backtest enters a held entry on the live step | Elite | 049C | 🟡 | Planned (Draft) |
@@ -47,7 +47,7 @@
 ## 4. Phase exit criteria
 | Phase | Required outcome | Evidence required to close |
 | :--- | :--- | :--- |
-| 0 — design | The owner has confirmed the probe and the seam (O5 = B, 2026-12-20) and answered O1b and O7; O6 and O5b (after the probe) remain | The answers recorded in the decision record. Not run |
+| 0 — design | The owner has confirmed the probe and the seam (O5 = B, 2026-12-20) and answered O1b, O6 and O7; O5b (after the probe) remains | The answers recorded in the decision record. Not run |
 | 1 — the probe | R1–R10 each with a verdict | `derisk/R*.md`, run by the owner. Not run |
 | 2 — the Spot slice | A Spot Grid holds, checks and replaces its entry; fill to ladder; the sampled fallback | 049D and 049E's tests, both gate logs, the testnet rows R2, R4–R8 recorded |
 | 3 — Futures, replay, surfaces | Futures LONG and SHORT; parity; words and docs | 049F–049H's tests and frames |
