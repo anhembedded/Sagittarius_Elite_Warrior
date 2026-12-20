@@ -1,11 +1,11 @@
-# EPIC-049E — A held entry's fill becomes a running ladder; a restart, a Stop and a switch-off leave no entry order behind; then the Spot Grid opts in
+# EPIC-049E — A held entry's fill becomes a running ladder; a restart, a Stop and a switch-off leave no entry order behind (merged dark); the Spot Grid opts in by its own later pull request
 
 **Status:** 🔵 Backlog
 **Task type:** Execution
 **Reasoning demand:** High — the fill path, the unprotected window, the restart races, the one switch that makes it real
 **Readiness:** Draft — becomes `Ready` when 049D is merged (its keeper and gateway are this task's inputs) and the independent reviewer has read this revised contract (review round 2); O1, O1b and O2 are answered (D18, D19); O5b is answered (2026-12-20, "Có, build Spot"); D19's Stop reading and D23's retry reading are still 🔵 (the owner has not confirmed them: this task builds D19's Stop as the author's reading and says so in its pull request)
 **Source:** the owner, 2026-12-20: *"bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại"* — "a bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again"
-**Risk:** 🔴 — opens positions and closes them; its last step is the one that lets a real Spot bot hold an order
+**Risk:** 🔴 — opens positions and closes them; the opt-in that lets a real Spot bot hold an order is **its own small pull request**, opened only after AC 11's testnet results are recorded; everything else in this task merges dark, as 049D does
 **Complexity:** L
 **Epic (optional):** [EPIC-049](../README.md)
 **SPEC (optional):** [`SPEC-014`](../../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md)
@@ -55,7 +55,7 @@ D11 (`entry_filled`, the held-opening start), D13 (restart, Stop, `switch_off`, 
   - the restart: `GridReconciler.run` reads the record's order by id first and applies the verdict table; the exposure check is explained by the held ids; the `entry_filled` cell is taken inside the reconcile after the lease, the budget and the explained exposure (replacing `reconcile_ok` for that outcome); a tagged order with **no** record keeps `UNKNOWN_TAGGED_ORDER` → `HALTED`
   - Stop and `switch_off`: cancel by id, always read the status, `STOPPED` only when terminal; a cancel not confirmed keeps the record `ENDING` and the bot `STOPPING`/`HALTED` with a reason and one alert; a fill booked into a `HALTED` or `ERROR` bot by trade id **without a transition**, with the alert `ENTRY_FILLED_WHILE_HALTED`
   - the `RESTING`/`None` row after a long absence: the keeper reads the order's trades and the account's holding **before** it halts (R10: a filled order is reconstructible from `myTrades` by order id), and words the halt `ENTRY_UNKNOWN` so the owner is not told "anomaly" for a legitimately aged-out answer
-  - **last step:** `GridKind.held_entry` returns the intent for a Spot LONG Grid with a trigger price (None for no trigger, NEUTRAL, SHORT)
+  - **the opt-in, a separate pull request after AC 11 (review round 2):** `GridKind.held_entry` returns the intent for a Spot LONG Grid with a trigger price (`None` for no trigger, NEUTRAL, SHORT); one small change, reviewed on its own, merged only when the owner says so
   - tests on the fake exchange; the manual testnet checks (AC 11)
 - **Out of scope:** Futures shapes and the stop-first sequence (049F); the replay (049G); words and screens (049H); the held ladder (D22); the cross-margin lock
 - **Invariants to preserve:** D18 and D19 as the owner decided them (a position below the range is left alone, only a stop loss acts; the order is removed only when completely filled; no timer, no fraction) and O1b = A; a fill is booked once by trade id (`BOT-173`); `STOPPED` only when the entry's status is terminal; the sampled gate stays off while a record is live (H1); an old record never arms an order (D15); `may_hold_exposure(…)` with its default argument answers exactly as today, so every other caller is unchanged; a partial fill racing a cancel never loses the executed quantity; the keeper stays kind-neutral
@@ -78,7 +78,7 @@ D11 (`entry_filled`, the held-opening start), D13 (restart, Stop, `switch_off`, 
 - [ ] 7. Stop and `switch_off` cancel the entry, read its status, and never report `STOPPED` early; a Stop on a **partly filled** entry that races its cancel keeps the executed quantity and the ordinary stop closes what filled (D19, the author's reading of the Stop).
 - [ ] 8. Every state-naming caller of the exposure rule (`_WATCHES_EXITS`, `PRICE_STALENESS_HALTS`, `_HALTED_BY_A_LIMIT`) answers as before for a bot with no fill.
 - [ ] 9. A `RESTING` entry whose status reads `None` after a long absence is resolved from the order's trades and the holding before the bot halts; the halt reason says the order could not be found, not "anomaly".
-- [ ] 10. With the opt-in made, a Spot LONG Grid with a trigger on the worse side holds a real order on the fake exchange from Start to fill to ladder; a Grid with no trigger, NEUTRAL or SHORT places none; a bot stored without a record places none (D15).
+- [ ] 10. With the opt-in applied (its own pull request), a Spot LONG Grid with a trigger on the worse side holds a real order on the fake exchange from Start to fill to ladder; a Grid with no trigger, NEUTRAL or SHORT places none; a bot stored without a record places none (D15).
 - [ ] 11. On the Spot testnet, by hand, through the application: a held entry placed, partly filled and cancelled by Stop (R5), the cancel race with a fill (R6), and a restart with the order filled while the host was down (R10), each recorded in this task's Implementation notes; the results either match the probe's or the difference is reported before the opt-in merges.
 
 ## 3a. Reuse
@@ -104,12 +104,12 @@ D11 (`entry_filled`, the held-opening start), D13 (restart, Stop, `switch_off`, 
 | 8 | `grid_stopper.py` → `run`, `_attempt`; the `switch_off` path | cancel by id, status read after, `STOPPED` only when terminal, `ENDING` kept when unconfirmed, the notice | AC 6, 7 |
 | 9 | keeper → the `RESTING`/`None` row | read trades and holding before the halt; the `ENTRY_UNKNOWN` words | AC 9 |
 | 10 | scenario suite on the fake exchange | the scenarios of §6, each red on a deliberate mutation then green, including the partial-fill-racing-the-cancel | CR-1–CR-3 |
-| 11 | `grid_kind.py` → `GridKind.held_entry` | **the opt-in:** an intent for a Spot LONG Grid with a trigger; `None` otherwise | AC 10 |
-| 12 | testnet by hand | AC 11 through the application | recorded results; a difference stops the merge |
+| 11 | testnet by hand | AC 11 through the application, with the opt-in applied **locally only** (a test kind or an uncommitted override) | recorded results; a difference stops the opt-in |
+| 12 | `grid_kind.py` → `GridKind.held_entry` — **a separate pull request, after step 11** | **the opt-in:** an intent for a Spot LONG Grid with a trigger; `None` otherwise | AC 10 |
 
 ### 4.3 Conditional handling and stop conditions
 - **Pre-authorised fallbacks:** None: any deviation is a stop condition.
-- **Stop conditions:** (a) an anchor of 1.3 no longer matches its baseline (re-read, report); (b) a step-1 or step-2 change alters the answer for a bot with no fill (CR-4: stop, the contract is revised); (c) the fake exchange cannot reproduce a scenario without diverging from the real adapter; (d) AC 11 shows a behaviour the probe did not record (a partial fill racing a cancel that loses executed quantity, a fill never delivered to the keeper after a restart): do not merge the opt-in, report to the owner; (e) the owner's reading of D19's Stop or D23's retry is different from the recorded one when asked (rework that step); (f) real-money behaviour is observed on a bot other than a test bot during the testnet run.
+- **Stop conditions:** (a) an anchor of 1.3 no longer matches its baseline (re-read, report); (b) a step-1 or step-2 change alters the answer for a bot with no fill (CR-4: stop, the contract is revised); (c) the fake exchange cannot reproduce a scenario without diverging from the real adapter; (d) AC 11 shows a behaviour the probe did not record (a partial fill racing a cancel that loses executed quantity, a fill never delivered to the keeper after a restart): do not open the opt-in pull request, report to the owner; (e) the owner's reading of D19's Stop or D23's retry is different from the recorded one when asked (rework that step); (f) real-money behaviour is observed on a bot other than a test bot during the testnet run.
 
 ## 5. Changes, per file
 | File | Change |

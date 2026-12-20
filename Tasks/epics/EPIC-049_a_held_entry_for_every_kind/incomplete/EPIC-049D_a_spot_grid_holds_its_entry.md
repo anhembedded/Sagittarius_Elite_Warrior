@@ -79,6 +79,7 @@ D5, D6, D8, D10, D12, D14, D15 and D23 for Spot LONG, with the revised D7 (the r
 - [ ] 7. A read the weight gate refuses, or that raises the unread marker, changes nothing; the sixth unread in a row alerts once, then the keeper retries the read every 30 minutes and alerts at each retry still unread; a stream event or a stream `CONNECTED` ends the mode (D23).
 - [ ] 8. A bot stored without a record, restored, resumed from `RECOVERING` or restarted by the host update places zero orders (D15).
 - [ ] 9. The status check costs at most 7 reads a minute on a venue with five waiting bots (CR-3).
+- [ ] 10a. **The late-request fact (review round 2):** on the Spot testnet, by hand, a signed order whose timestamp is older than the `recvWindow` is refused with `-1021` and no order appears in the open-orders list; `sent_at` is the signing timestamp or earlier, and the resend margin (5 s) exceeds the host's clock-skew tolerance (`CLOCK_SKEW_LIMIT_MS` = 1,000 ms). The resend rule of D7 is relied on only after this is recorded; if the exchange accepts a late request, stop (condition (g)).
 - [ ] 10. On the Spot testnet, run by hand with a test bot: the keeper's placement, the status read by id and its own cancel behave as R2/R4 recorded, **and** the application's Spot user stream connects on `SPOT_TESTNET` (R4 found the REST listen key answers `410`); if it cannot, the result is recorded and the owner decides (stop condition (c)).
 
 ## 3a. Reuse
@@ -109,7 +110,7 @@ D5, D6, D8, D10, D12, D14, D15 and D23 for Spot LONG, with the revised D7 (the r
 
 ### 4.3 Conditional handling and stop conditions
 - **Pre-authorised fallbacks:** None: any deviation is a stop condition.
-- **Stop conditions:** (a) an anchor of 1.3 no longer matches its baseline after the 049C merge (re-read, report); (b) the fake exchange cannot reproduce a scenario without changing its contract (stop: a double that diverges from the real adapter proves nothing, `pitfalls/tests.md`); (c) the Spot user stream cannot connect to `SPOT_TESTNET` (record it; the stream-primary design has then no testnet evidence for 049E: owner's decision); (d) a probe verdict R1–R8 is contradicted by a later reading (stop and report); (e) the gateway's pacer or `_submit` must change for the saved id beyond the optional argument (stop, the contract is revised); (f) a production kind's `held_entry` would have to return an intent in this task.
+- **Stop conditions:** (a) an anchor of 1.3 no longer matches its baseline after the 049C merge (re-read, report); (b) the fake exchange cannot reproduce a scenario without changing its contract (stop: a double that diverges from the real adapter proves nothing, `pitfalls/tests.md`); (c) the Spot user stream cannot connect to `SPOT_TESTNET` (record it; the stream-primary design has then no testnet evidence for 049E: owner's decision); (d) a probe verdict R1–R8 is contradicted by a later reading (stop and report); (e) the gateway's pacer or `_submit` must change for the saved id beyond the optional argument (stop, the contract is revised); (f) a production kind's `held_entry` would have to return an intent in this task; (g) a signed request older than `recvWindow` is accepted by the exchange (the resend window of D7 then has no basis: stop and report).
 
 ## 5. Changes, per file
 | File | Change |
@@ -136,6 +137,7 @@ Local note for the Windows PC: run with `--noconftest` (see 049C §6); CI runs t
 | 7 | `… -m pytest tests/unit/modules/bots/application/services/entry/test_unread_never_acts.py -q` (6 unread, alert once, 30-minute retries, a stream event ends the mode) | unit | pass | Not done | Not done |
 | 8 | `… -m pytest tests/unit/modules/bots/application/services/entry/test_an_old_record_places_nothing.py -q` | unit | pass; zero orders | Not done | Not done |
 | 9 | `… -m pytest tests/unit/modules/bots/application/services/entry/test_the_check_costs_seven_reads_a_minute.py -q` | unit | pass | Not done | Not done |
+| 10a | by hand on the Spot testnet: one signed `LIMIT` order with a timestamp older than the `recvWindow`; then `GET /api/v3/openOrders` | manual | `-1021`, no order listed; the result saved in Implementation notes | Not done | Not done |
 | 10 | by hand on the Spot testnet: the keeper with a test bot (place, status, cancel) and the application's Spot stream connect check; the output is saved in Implementation notes | manual | the R2/R4 facts reproduced through the keeper; or the stream result recorded (stop condition (c)) | Not done | Not done |
 | all | the commit tier (`ci-rule.md` §1), `tests/unit/architecture`, the template-catalogue guard, every test that names `BotOrderGateway`, `BotOrderRequests`, `GridRangeEntry` or `GridResumeSequence` (read the whole `grep -rln` output) | unit | green | Not done | Not done |
 
