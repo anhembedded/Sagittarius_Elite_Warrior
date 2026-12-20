@@ -1,0 +1,72 @@
+# EPIC-049 — Tracking
+
+- **Epic:** [README](README.md)
+- **Status:** 🔵 Planned — 049A in review
+- **Target Completion:** 2027-02-26
+- **Renders:** GitHub Markdown, VS Code Mermaid preview, or mermaid.live.
+
+---
+
+## 1. Schedule (Gantt)
+
+```mermaid
+gantt
+    title EPIC-049 - a held entry for every kind
+    dateFormat  YYYY-MM-DD
+    axisFormat  %d/%m
+    todayMarker stroke-width:2px,stroke:#d33,opacity:0.6
+
+    section Phase 0 - design
+    049A design and decision record       :active,  a1, 2026-12-20, 1d
+    Owner confirms scope and answers O1-O5 :crit,    g0, after a1, 3d
+    Phase 0 exit check                    :milestone, m0, after g0, 0d
+
+    section Phase 1 - the probe
+    049B probe on the exchange            :         b1, after g0, 5d
+    Phase 1 exit check                    :milestone, m1, after b1, 0d
+
+    section Phase 2 - the Spot slice
+    049C seam, record, verdict            :         c1, after g0, 5d
+    049D Spot arms and checks             :         d1, after b1, 7d
+    049E fill, restart, stop              :         e1, after d1, 7d
+    Phase 2 exit check                    :milestone, m2, after e1, 0d
+
+    section Phase 3 - Futures, replay, surfaces
+    049F Futures                          :         f1, after m2, 6d
+    049G backtest parity                  :         g1, after c1, 4d
+    049H surfaces and docs                :         h1, after e1, 5d
+    Phase 3 exit check                    :milestone, m3, after f1, 0d
+```
+
+---
+
+## 2. Sub-tasks & PR Matrix
+
+| Id | Sub-task | Branch / PR | Risk | Status | Target / Merged |
+| :--- | :--- | :--- | :-: | :--- | :--- |
+| EPIC-049A | [the design](incomplete/EPIC-049A_the_design_of_a_held_entry.md) | `claude/design-exchange-held-entry` | 🟢 | 🟡 Active | 2026-12-20 |
+| EPIC-049B | [the probe](incomplete/EPIC-049B_the_probe_on_the_exchange.md) | — | 🟡 | 🔵 Planned | — |
+| EPIC-049C | [seam, record, verdict](incomplete/EPIC-049C_the_seam_the_record_and_the_verdict.md) | — | 🟡 | 🔵 Planned | — |
+| EPIC-049D | [Spot arms and checks](incomplete/EPIC-049D_a_spot_grid_holds_its_entry.md) | — | 🔴 | 🔵 Planned | — |
+| EPIC-049E | [fill, restart, stop](incomplete/EPIC-049E_the_fill_the_restart_and_the_stop.md) | — | 🔴 | 🔵 Planned | — |
+| EPIC-049F | [Futures](incomplete/EPIC-049F_a_futures_grid_holds_its_entry.md) | — | 🔴 | 🔵 Planned | — |
+| EPIC-049G | [backtest parity](incomplete/EPIC-049G_the_replay_enters_where_the_live_bot_enters.md) | — | 🟡 | 🔵 Planned | — |
+| EPIC-049H | [surfaces and docs](incomplete/EPIC-049H_the_surfaces_and_the_docs.md) | — | 🟡 | 🔵 Planned | — |
+
+---
+
+## 3. Milestone & Status Log
+
+| Date | Item | Event & Outcome |
+| :--- | :--- | :--- |
+| 2026-12-20 | 049A | Epic scaffolded; decision record, learning page 008 and task contracts written; pull request open for review. |
+
+---
+
+## 4. Blockers & Dependencies
+
+| Blocker / Dependency | Impacted Tasks | Resolution / Owner | Status |
+| :--- | :--- | :--- | :--- |
+| Owner confirms scope in their own words (O5) | 049C–049H | Owner | 🟡 Open |
+| O1 position below the range; O2 partial-fill rule; O3 manual cancel | 049E; 049E; 049C–049D | Owner | 🟡 Open |
+| Testnet keys or the mainnet minimum-size alternative (O4) | 049B and every slice that proves a fill | Owner creates keys | 🟡 Open |

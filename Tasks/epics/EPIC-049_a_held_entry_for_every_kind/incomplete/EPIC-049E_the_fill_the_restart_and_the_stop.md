@@ -1,0 +1,87 @@
+# EPIC-049E — A held entry's fill becomes a running ladder, and a restart, a Stop and a switch-off leave no entry order behind
+
+**Status:** 🔵 Backlog
+**Task type:** Execution
+**Reasoning demand:** High — the fill path, the unprotected window, the restart races
+**Readiness:** Draft — waits on O1 (position below the range), O2 (partial-fill rule), O5 and 049D
+**Source:** the owner, 2026-12-20: *"bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại"* — "a bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again"
+**Risk:** 🔴 — opens positions and closes them
+**Complexity:** L
+**Epic (optional):** [EPIC-049](../README.md)
+**SPEC (optional):** [`SPEC-014`](../../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md)
+**Depends on:** 049D; O1, O2
+
+---
+
+## 1. Context and problem
+
+### 1.1 Context
+D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop first on Futures, `resume_plan` over the holding), the partial rule, the boot reconcile reading the record's order first, the Stop and the switch-off cancelling it. Authority: [the decision record](../decisions/DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md).
+
+### 1.2 Problems (PRB-n)
+| ID | Problem | Root cause or failure mode |
+| :--- | :--- | :--- |
+| PRB-1 | A fill must become a protected ladder. | D11. |
+| PRB-2 | A restart, a Stop or a halt must not strand an order or a fill. | §4.3, §6 F5–F7. |
+
+### 1.3 Required inputs
+| Input | Section, symbol or lines | Role | Baseline |
+| :--- | :--- | :--- | :--- |
+| `src/modules/bots/application/kinds/grid/start/grid_start_sequence.py` | → `GridStartSequence` | Authoritative | `b87f2b3` |
+| `src/modules/bots/domain/grid/grid_resume_plan.py` | → `resume_plan` | Authoritative | `b87f2b3` |
+| `src/modules/bots/application/kinds/grid/recovery/grid_reconciler.py` | → `GridReconciler.run` | Authoritative | `b87f2b3` |
+| `src/modules/bots/application/kinds/grid/stop/grid_stopper.py` | → `GridStopper.run` | Authoritative | `b87f2b3` |
+
+### 1.4 Scope
+- **In scope:** the held-opening variant, the partial rule, the reconcile and stop branches, their tests
+- **Out of scope:** Futures shapes, the replay, the words
+- **Invariants to preserve:** the owner's O1/O2 answers written into this contract before it is `Ready`; a fill is booked once by trade id; `STOPPED` only when the entry's status is terminal
+
+## 2. Evaluation criteria (CR-n)
+| ID | Criterion | Target and measurement | Addresses |
+| :--- | :--- | :--- | :--- |
+| CR-1 | A fill while up or down gives a ladder | fake-exchange scenarios | PRB-1 |
+| CR-2 | No order outlives the bot's stop | scenarios | PRB-2 |
+
+## 3. Acceptance criteria
+- [ ] 1. A full fill moves the bot to `RUNNING` with a ladder over the holding.
+- [ ] 2. A partial fill follows the owner's rule O2.
+- [ ] 3. A restart with a filled, partial, cancelled or unreadable entry follows §5.
+- [ ] 4. Stop and `switch_off` cancel the entry, read its status and never report `STOPPED` early.
+
+## 3a. Reuse
+`None: no UI need`.
+
+## 4. Approach
+
+### 4.1 Selected solution
+- **Solution:** Reuse the Resume's sizing and the stop's placement.
+- **Rationale:** Same.
+- **Authority:** The decision once accepted and O1, O2 answered.
+
+### 4.2 Plan
+| Step | Target (path and symbol) | Action | Expected result |
+| :--- | :--- | :--- | :--- |
+| 1 | start sequence | held-opening | fill booked, ladder laid |
+| 2 | reconcile | read the record's order first | §5 actions |
+| 3 | stopper | cancel + status read | terminal before `STOPPED` |
+
+### 4.3 Conditional handling and stop conditions
+- **Pre-authorised fallbacks:** None: any deviation is a stop condition
+- **Stop conditions:** The owner's O1/O2 answers are missing (this task stays Draft).
+
+## 5. Changes, per file
+| File | Change |
+| :--- | :--- |
+| as listed in 1.4 | the in-scope set |
+
+## 6. Verification
+| AC | Check | Tier | Expected result | Evidence | Result |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/unit/modules/bots tests/integration/bots -q` | unit/integration | pass | Not done | Not done |
+| 2 | R5, R6, R10 recorded | manual | verdicts | Not done | Not done |
+
+- **Review:** a code PR gets a reviewer session (`ONBOARDING.md` §7); this contract is revised by the Planner when an owner answer or a probe verdict lands.
+
+## 7. Docs touched
+`Docs/MODULES/bots/state-machines.md`, `06-runtime.md` (049H)
