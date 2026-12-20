@@ -15,12 +15,12 @@
 ## 1. Context and problem
 
 ### 1.1 Context
-An asked round reads FACTS, CANDLES, PLANNER, FILLS, then the venue's static read; Connect needs FACTS, PLANNER and the rules (record §1, M2). It reads what Connect needs first and the rest after.
+An asked round reads FACTS, CANDLES, PLANNER, FILLS, and the venue's static read runs in the gaps; Connect needs an account, the planner and the rules, and CANDLES, the round's dearest read, sits before PLANNER (record §1, M2). It reads what Connect needs first and the rest after; the saving is to be measured, not assumed.
 
 ### 1.2 Problems (PRB-n)
 | ID | Problem | Root cause or failure mode |
 | :--- | :--- | :--- |
-| PRB-2 | A new bot takes about two minutes to Connect | CANDLES and FILLS come before the rules (record §1, M2) |
+| PRB-2 | A new bot takes about two minutes to Connect | CANDLES, which Connect does not need, comes before PLANNER, which it does (record §1, M2) |
 
 ### 1.3 Required inputs
 | Input | Section, symbol or lines | Role | Baseline |
@@ -37,7 +37,7 @@ An asked round reads FACTS, CANDLES, PLANNER, FILLS, then the venue's static rea
 Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047K](EPIC-047K_design_the_vps_tab_shows_the_hosts_refresh_queue.md)).
 
 ## 3. Acceptance criteria
-- [ ] 1. A new bot on a venue that holds no rules for its symbol reaches Connected without waiting for CANDLES and FILLS.
+- [ ] 1. A new bot on a venue that holds no rules for its symbol reaches Connected without waiting for CANDLES.
 - [ ] 2. The weight spent by an asked round is the same as before.
 - [ ] 3. The time to Connected is measured on the owner's host before and after.
 

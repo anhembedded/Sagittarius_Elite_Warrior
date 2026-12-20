@@ -44,7 +44,7 @@ In the VPS tab the owner created a Draft bot (`MAIN_NET_ETH`, `uc6bf3`, Futures 
 | CR-1 | The tab opens nothing at Binance | both guards stay green with the view open | PRB-3 |
 | CR-2 | The view's order is the worker's order | one ordering function, a test that the first listed job is the next job taken | PRB-3 |
 | CR-3 | No new load on the exchange | the view and the file add zero requests; D2 reorders and adds none | PRB-2, PRB-3 |
-| CR-4 | A new bot's Connect completes sooner | calculated about 40 s, to be measured on the real host before and after | PRB-2 |
+| CR-4 | A new bot's Connect completes sooner | time from the accepted ask to the rules, planner and an account all published, measured on the real host before and after (D5's lines); the first host numbers are +49 s rules, +129 s planner | PRB-2 |
 | CR-5 | A bounded file | at most 50 jobs and 100 bots whatever the bot count | PRB-3 |
 
 ## 3. Acceptance criteria
