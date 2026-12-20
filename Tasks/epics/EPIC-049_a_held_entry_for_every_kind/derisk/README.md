@@ -25,8 +25,8 @@
 ## Summary
 | ID | Question (short) | Needs | Verdict | Effect | File |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| R1 | Does the account accept a resting `LIMIT` `GTC` entry, on each venue, side and position mode (one-way and hedge)? Use the order test endpoint (`IOrderSubmission.validate`, `order-dry-run`): it creates nothing | no order; mainnet keys suffice | Not run | A1; D5 | R1 (written when run) |
-| R2 | Place → status by client id → cancel → status: what `find_order` answers (`NEW`, then `CANCELED` with executed 0)? Does a resend with the same id create a second order or fail as a duplicate? How long does a cancelled order stay readable? | places an order | Not run | A2, A3; D7, D9 | R2 |
+| R1 | Does the account accept a resting `LIMIT` `GTC` entry, on each venue, side and position mode (one-way and hedge), **and at the distance of the owner's case (a limit far from the market: the percent-price, price-band and notional filters)?** Use the order test endpoint (`IOrderSubmission.validate`, `order-dry-run`): it creates nothing | no order; mainnet keys suffice | Not run | A1; D5 | R1 (written when run) |
+| R2 | Place → status by client id → cancel → status: what `find_order` answers (`NEW`, then `CANCELED` with executed 0)? Does a resend with the same id create a second order or fail as a duplicate — while the first is open, and after it ended, when the id may be reusable? Which price filter refuses a distant limit? How long does a cancelled order stay readable? | places an order | Not run | A2, A3; D7, D9 | R2 |
 | R3 | The weight of the status read on each venue, a hit and a miss (Futures' second request); read before and after with `IVenueWeightMeter` | no order (an unknown id); mainnet suffices | Not run | AC2; F9 | R3 |
 | R4 | Does the user stream carry the fill of a resting limit to the executor by tag (`BotOrderFill`), and how late? | places and fills an order | Not run | A4; D9 | R4 |
 | R5 | A partial fill: the stream's events and the status read's executed quantity (a size larger than the book's top) | places and part-fills an order | Not run | O2 | R5 |

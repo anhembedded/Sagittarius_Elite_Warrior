@@ -7,7 +7,7 @@
 | Version | 0.1 (Draft) |
 | Status | The direction is the owner's (2026-12-20); the scope waits for the owner's confirmation (O5) |
 | Origin | The owner's words, quoted in the [README](../README.md) and the decision record §2 |
-| Next step | De-risk (the probe), then the owner's answers to O1–O5 |
+| Next step | De-risk (the probe), then the owner's answers to O1–O6 |
 
 **Revision history**
 
@@ -33,7 +33,7 @@ A bot with a limit-style trigger samples the price and can miss a wick (fact: BU
 | :--- | :--- | :--- |
 | O1 | A touch of the trigger opens the bot | the probe and the fake exchange: a fill becomes `entry_filled` |
 | O2 | No order is lost, doubled or orphaned | the verdict table's tests; the probe rows R2, R6 |
-| O3 | The worst case is today's behaviour | every error path ends in the sampled gate and an alert |
+| O3 | The worst case is today's behaviour once the order is proven terminal | every proven-terminal error path ends in the sampled gate and an alert; an unverifiable order is alerted and is the owner's decision (O6) |
 | O4 | Every kind can opt in | one declaration on `IBotKind` |
 
 ## 3. Deliverables
@@ -55,6 +55,7 @@ A bot with a limit-style trigger samples the price and can miss a wick (fact: BU
 | G2 | The partial-fill rule | 60 s and 50 % proposed | owner (O2) |
 | G3 | What a manual cancel means | never replace · replace boundedly · halt | owner (O3) |
 | G4 | Testnet or mainnet minimum size | see the decision O4 | owner |
+| G5 | A bot that cannot verify its order for long | keep the gate off and alert · cancel by id then re-arm · halt | owner (O6) |
 
 ## 5. Constraints and assumptions
 ### 5.1 Constraints

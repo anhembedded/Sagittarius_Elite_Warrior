@@ -18,7 +18,7 @@ gantt
 
     section Phase 0 - design
     049A design and decision record       :active,  a1, 2026-12-20, 1d
-    Owner confirms scope and answers O1-O5 :crit,    g0, after a1, 3d
+    Owner confirms scope and answers O1-O6 :crit,    g0, after a1, 3d
     Phase 0 exit check                    :milestone, m0, after g0, 0d
 
     section Phase 1 - the probe

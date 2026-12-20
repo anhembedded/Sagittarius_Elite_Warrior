@@ -10,7 +10,7 @@ A Grid with a trigger price asked the exchange for the price every 5 s and enter
 
 ## 2. Constraints
 
-- It is real money: the design must fail towards "do nothing", and its worst case must be today's behaviour.
+- It is real money: the design must fail towards "do nothing", and its worst case should be today's behaviour; where that cannot be had (an order that cannot be verified) it must say so.
 - An order standing on an exchange outlives the process that placed it: the host can stop, update or crash while it fills.
 - The check must not cost more request weight than the venue's budget gives (a reserve exists for exits).
 - The same rule must serve kinds that do not exist yet, so it cannot be Grid code.
@@ -65,7 +65,7 @@ Limit versus stop entry; resting (maker) versus marketable order; **idempotent o
 2. *How do you make a retried order placement safe?* — Save the client order id before sending and resend with the same id; the exchange treats a duplicate id as the same order, so at-least-once delivery has an exactly-once effect.
 3. *Why a stream and a poll, not one?* — The stream is fast but can silently lose an event or drop; the poll is slow but authoritative. The poll is the backstop and runs after every reconnect and restart.
 4. *What happens if the process dies while the order fills?* — The order is the exchange's; on restart the record's id is read first, a fill-while-down is detected and the position gets its ladder and stop; the gap before that is stated, not denied.
-5. *How do you keep the worst case equal to the old behaviour?* — Every error path ends in "fall back to the sampled gate and alert", and an old record never arms an order by itself.
+5. *How do you keep the worst case equal to the old behaviour?* — Every error path whose order is proven terminal ends in "fall back to the sampled gate and alert", and an old record never arms an order by itself. The one case it cannot (reads that stay unreadable while the order may stand) keeps the gate off, because turning it on would risk a double buy, alerts, and is put to the owner.
 
 ## 10. Read more
 

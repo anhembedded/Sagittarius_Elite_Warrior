@@ -6,7 +6,7 @@
 - **North star:** [`Docs/SPEC/SPEC-014_run_a_grid_bot.md`](../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md) and [`Docs/MODULES/bots/`](../../../Docs/MODULES/bots/README.md); both change in 049H.
 - **Phases:** Charter: written ([`charter/README.md`](charter/README.md)): real money and several candidate solutions · Discover: skipped — the area is drawn in `Docs/MODULES/bots/` and read in `EPIC-044`, `EPIC-046` and `EPIC-039L`; the decision record's §1 holds the facts read at `b87f2b3` · De-risk: written ([`derisk/README.md`](derisk/README.md)): ten rows on the exchange, none run (the owner has no testnet keys).
 - **Tracking:** [`TRACKING.md`](TRACKING.md)
-- **Decisions:** [`DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md`](decisions/DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md) — the owner's three direction points (🟢), the port, the order per venue, the check, the fill, the fallback, the restart and stop paths, options with scores, O1–O5.
+- **Decisions:** [`DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md`](decisions/DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md) — the owner's three direction points (🟢), the port, the order per venue, the check, the fill, the fallback, the restart and stop paths, options with scores, O1–O6.
 - **Teaching:** [`Docs/LEARNING/008`](../../../Docs/LEARNING/008_an_entry_order_the_exchange_holds_and_the_bot_keeps_checking.md).
 - **Dependencies:** [`EPIC-046`](../EPIC-046_grid_trigger_price/README.md) (the trigger this extends), [`EPIC-044`](../EPIC-044_grid_waits_for_the_range/README.md) (the wait), `EPIC-039L` (the protective stop pattern reused).
 
@@ -16,16 +16,17 @@
 1. 🟢 The capability is common to every kind with a limit-style trigger (owner, 2026-12-20).
 2. 🟢 The held entry still fills below the range's lower edge (owner: "vẫn khớp").
 3. 🟢 The order may fill while no host runs (owner: "OK").
-4. Everything else is 🔵 Proposed or ❓ Open in the decision record: three owner questions (O1 position below range, O2 partial fill, O3 a manual cancel), the testnet requirement (O4) and the scope confirmation (O5).
+4. Everything else is 🔵 Proposed or ❓ Open in the decision record: three owner questions (O1 position below range, O2 partial fill, O3 a manual cancel), the testnet requirement (O4), the scope confirmation (O5) and a bot that cannot verify its order (O6).
 
 ## 2. Goals — measurable
 | Metric | Today (measured 2026-12-20, `b87f2b3`) | When the epic is done |
 | :--- | :-: | :-: |
 | A wick that trades through a LONG trigger between two 5 s samples opens the Grid | no: BUG-276 | yes: the resting limit fills at the trigger or better |
-| An order the exchange ended (cancelled, expired, rejected) with nothing filled | not applicable | placed again at most 2 times 60 s apart, else the sampled gate with one alert |
+| An order the exchange ended (cancelled, expired, rejected) with nothing filled | not applicable | placed again at most 2 times 60 s apart, else the sampled gate with one alert (the gate stays off while the order may still stand: O6) |
 | An order missing from the open list that had filled | not applicable | never placed again: the status read says `FILLED` |
 | Request weight of the check | 0 | ≤ 7 status reads a minute on a venue at the 5-bot cap (the per-request weight is measured in R3) |
 | The live bot `q4ndgx` after the release | waits on the sampled gate | unchanged until the owner Stops and Starts it |
+| A bot whose reads stay unread | not applicable | alerts every hour; the gate stays off while the order may stand (O6) |
 | A kind that opts in | none | one declaration on `IBotKind`, the Grid first; a second kind adds one method |
 | Replay and live enter on the same step for a held entry | not applicable | the same step (a test) |
 
@@ -35,7 +36,7 @@
 | [EPIC-049A](incomplete/EPIC-049A_the_design_of_a_held_entry.md) | The design: decision record, options, owner questions, task contracts | Elite | None | 🟢 | In progress (pull request open) |
 | [EPIC-049B](incomplete/EPIC-049B_the_probe_on_the_exchange.md) | The probe: ten rows on the exchange, run by the owner, verdicts recorded | Elite | 049A accepted; O4 answered | 🟡 | Planned (Draft) |
 | [EPIC-049C](incomplete/EPIC-049C_the_seam_the_record_and_the_verdict.md) | The port, the record, its matrix and the verdict function, proved on the fake exchange | Elite | 049A accepted; O3, O5 | 🟡 | Planned (Draft) |
-| [EPIC-049D](incomplete/EPIC-049D_a_spot_grid_holds_its_entry.md) | A Spot Grid arms, checks, replaces and cancels its held entry; the sampled gate is the fallback | Elite | 049B, 049C | 🔴 | Planned (Draft) |
+| [EPIC-049D](incomplete/EPIC-049D_a_spot_grid_holds_its_entry.md) | A Spot Grid arms, checks, replaces and cancels its held entry; the sampled gate is the fallback | Elite | 049B (its R2 verdict), 049C; O3, O6 | 🔴 | Planned (Draft) |
 | [EPIC-049E](incomplete/EPIC-049E_the_fill_the_restart_and_the_stop.md) | The fill transition, the ladder over the holding, the partial rule, the restart, the Stop and the switch-off | Elite | 049D; O1, O2 | 🔴 | Planned (Draft) |
 | [EPIC-049F](incomplete/EPIC-049F_a_futures_grid_holds_its_entry.md) | The Futures shapes (LONG and SHORT), the stop placed first, the position-mode and margin facts | Elite | 049E | 🔴 | Planned (Draft) |
 | [EPIC-049G](incomplete/EPIC-049G_the_replay_enters_where_the_live_bot_enters.md) | The backtest enters a held entry on the live step | Elite | 049C | 🟡 | Planned (Draft) |
@@ -44,7 +45,7 @@
 ## 4. Phase exit criteria
 | Phase | Required outcome | Evidence required to close |
 | :--- | :--- | :--- |
-| 0 — design | The owner confirms the scope in their own words and answers O1–O5 | The answers recorded in the decision record. Not run |
+| 0 — design | The owner confirms the scope in their own words and answers O1–O6 | The answers recorded in the decision record. Not run |
 | 1 — the probe | R1–R10 each with a verdict | `derisk/R*.md`, run by the owner. Not run |
 | 2 — the Spot slice | A Spot Grid holds, checks and replaces its entry; fill to ladder; the sampled fallback | 049D and 049E's tests, both gate logs, the testnet rows R2, R4–R8 recorded |
 | 3 — Futures, replay, surfaces | Futures LONG and SHORT; parity; words and docs | 049F–049H's tests and frames |

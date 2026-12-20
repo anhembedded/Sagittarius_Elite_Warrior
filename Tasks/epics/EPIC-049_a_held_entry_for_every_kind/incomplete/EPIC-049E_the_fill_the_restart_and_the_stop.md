@@ -31,6 +31,7 @@ D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop fir
 | `src/modules/bots/domain/grid/grid_resume_plan.py` | → `resume_plan` | Authoritative | `b87f2b3` |
 | `src/modules/bots/application/kinds/grid/recovery/grid_reconciler.py` | → `GridReconciler.run` | Authoritative | `b87f2b3` |
 | `src/modules/bots/application/kinds/grid/stop/grid_stopper.py` | → `GridStopper.run` | Authoritative | `b87f2b3` |
+| `src/modules/trading/application/session/position_explainer.py` | → `PositionExplainer` (an unexplained position halts, `BUG-250`) | Authoritative | `b87f2b3` |
 
 ### 1.4 Scope
 - **In scope:** the held-opening variant, the partial rule, the reconcile and stop branches, their tests
@@ -46,7 +47,8 @@ D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop fir
 ## 3. Acceptance criteria
 - [ ] 1. A full fill moves the bot to `RUNNING` with a ladder over the holding.
 - [ ] 2. A partial fill follows the owner's rule O2.
-- [ ] 3. A restart with a filled, partial, cancelled or unreadable entry follows §5.
+- [ ] 3. A restart with a filled, partial, cancelled or unreadable entry follows §5; the `entry_filled` cell is taken inside the reconcile after the lease, the budget and the explained exposure.
+- [ ] 3a. A fill that arrives while the bot is `HALTED` or `ERROR` is booked by trade id without a transition and alerted; a halt or switch-off whose cancel is not confirmed keeps the record `ENDING` and says an order may still stand.
 - [ ] 4. Stop and `switch_off` cancel the entry, read its status and never report `STOPPED` early.
 
 ## 3a. Reuse

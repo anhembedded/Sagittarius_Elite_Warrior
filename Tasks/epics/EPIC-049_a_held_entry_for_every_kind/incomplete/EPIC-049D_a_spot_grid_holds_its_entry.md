@@ -9,7 +9,7 @@
 **Complexity:** L
 **Epic (optional):** [EPIC-049](../README.md)
 **SPEC (optional):** [`SPEC-014`](../../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md)
-**Depends on:** 049B, 049C
+**Depends on:** 049B's R1 and R2 verdicts (the duplicate-id behaviour and the price filters), 049C; O3, O6
 
 ---
 

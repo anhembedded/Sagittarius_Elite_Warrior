@@ -22,7 +22,7 @@ The owner reversed the 2026-10-28 decline and widened the scope to every kind. T
 | ID | Problem | Root cause or failure mode |
 | :--- | :--- | :--- |
 | PRB-1 | How does a bot keep an exchange-held entry without double-buying, orphaning it or losing it across a restart? | Absence from an open list is not evidence; a cancel races a fill; a restart closes the order session. |
-| PRB-2 | What does the owner still have to decide? | Real money: O1–O5 of the decision record. |
+| PRB-2 | What does the owner still have to decide? | Real money: O1–O6 of the decision record. |
 
 ### 1.3 Required inputs
 | Input | Section, symbol or lines | Role | Baseline |
