@@ -80,3 +80,8 @@ class Order:
     #: `EPIC-039L` — the price a conditional order triggers on; the last price unless the
     #: caller chose otherwise (`WorkingType`).
     working_type: WorkingType = WorkingType.LAST_PRICE
+    #: `EPIC-049D` — the cumulative base quantity the exchange reports as filled (`executedQty`),
+    #: zero where the payload carries none (a locally built order, a conditional order). A status
+    #: read of an order that filled in part, expired or was cancelled needs it: the status alone
+    #: cannot tell "ended with nothing" from "ended holding a position" (probe R5).
+    executed_quantity: Decimal = Decimal(0)

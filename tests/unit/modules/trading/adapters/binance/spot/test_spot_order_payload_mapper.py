@@ -129,6 +129,34 @@ class TestFuturesOnlyOrderTypesAreRefused:
             map_order_to_spot_params(order, _metadata())
 
 
+_CANCELLED_LIMIT_PAYLOAD = {
+    "symbol": "GNSUSDT",
+    "side": "BUY",
+    "type": "LIMIT",
+    "origQty": "186.33000000",
+    "status": "CANCELED",
+    "clientOrderId": "SEW-a91f4c72e0b8",
+    "price": "0.161",
+    "timeInForce": "GTC",
+}
+
+
+class TestTheExecutedQuantity:
+    """`EPIC-049D` - a status read says how much of the order filled (probe R5)."""
+
+    def test_a_cancelled_partly_filled_order_keeps_what_executed(self) -> None:
+        order = map_spot_order_payload_to_order(
+            {**_CANCELLED_LIMIT_PAYLOAD, "executedQty": "62.11000000"}
+        )
+        assert order.executed_quantity == Decimal("62.11")
+
+    def test_a_payload_with_no_executed_quantity_reads_zero(self) -> None:
+        assert (
+            map_spot_order_payload_to_order(_CANCELLED_LIMIT_PAYLOAD).executed_quantity
+            == 0
+        )
+
+
 class TestReverseOrderMapping:
     def test_maps_a_market_order_response(self) -> None:
         payload = {
