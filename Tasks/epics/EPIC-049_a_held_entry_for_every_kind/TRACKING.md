@@ -68,5 +68,5 @@ gantt
 | Blocker / Dependency | Impacted Tasks | Resolution / Owner | Status |
 | :--- | :--- | :--- | :--- |
 | Owner confirms the Spot slice that places orders (O5b, asked after the probe's verdicts) | 049D–049H | Owner | 🟡 Open |
-| O6 a bot that cannot verify its order (O1b, O5 = B, O7 answered 2026-12-20); O5b after the probe: may the Spot slice that places orders be built | 049D; 049D–049H | Owner | 🟡 Open |
+| O5b after the probe (O1b, O5 = B, O6, O7 answered 2026-12-20): may the Spot slice that places orders be built | 049D; 049D–049H | Owner | 🟡 Open |
 | Testnet keys (the owner will create them, O4 answered 2026-12-20) | 049B and every slice that proves a fill | Owner creates and enrols the keys, then tells the author session | 🟡 Open |

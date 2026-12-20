@@ -18,7 +18,7 @@
 3. 🟢 The order may fill while no host runs (owner: "OK").
 4. 🟢 (2026-12-20, the owner's answers): a position held below the range is left alone, only a stop loss acts (D18); the entry order is removed only when completely filled, a better-price fill is fine (D19); a cancel the bot did not ask for is never replaced (D20); the owner creates the testnet keys (D21).
 5. 🟢 (2026-12-20, "o5 chọn B, o1b chọn A, o7 chọn C"): scope confirmed for the probe (049B) and the seam (049C) only, the owner is asked again after the probe's verdicts before anything that places an order is built (O5b); when the price returns into the range the bot lays the ladder over its holding, `close` waits for that return (O1b); the held ladder is a later slice (O7).
-6. Still open: a bot that cannot verify its order for long (O6, rec A: keep the gate off, alert hourly), the Stop reading of D19, and O5b.
+6. 🟢 O6 ("retry mỗi 30 phút"): a bot that cannot read its order keeps the gate off and retries the status read every 30 minutes, alerting at each unread retry (D23; the reading is 🔵 to confirm). Still open: the Stop reading of D19, and O5b.
 
 ## 2. Goals — measurable
 | Metric | Today (measured 2026-12-20, `b87f2b3`) | When the epic is done |
@@ -28,7 +28,7 @@
 | An order missing from the open list that had filled | not applicable | never placed again: the status read says `FILLED` |
 | Request weight of the check | 0 | ≤ 7 status reads a minute on a venue at the 5-bot cap (the per-request weight is measured in R3) |
 | The live bot `q4ndgx` after the release | waits on the sampled gate | unchanged until the owner Stops and Starts it |
-| A bot whose reads stay unread | not applicable | alerts every hour; the gate stays off while the order may stand (O6) |
+| A bot whose reads stay unread | not applicable | retries the status read every 30 minutes, alerts at each unread retry; the gate stays off while the order may stand (D23) |
 | A kind that opts in | none | one declaration on `IBotKind`, the Grid first; a second kind adds one method |
 | Replay and live enter on the same step for a held entry | not applicable | the same step (a test) |
 
