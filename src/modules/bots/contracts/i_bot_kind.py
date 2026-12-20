@@ -33,6 +33,9 @@ from abc import ABC, abstractmethod
 from collections.abc import Collection, Mapping
 
 from Sagittarius_Elite_Warrior.src.core.vo.market_type import MarketType
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.held_entry_intent import (
+    HeldEntryIntent,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_executor import (
     IBotExecutorFactory,
 )
@@ -127,6 +130,24 @@ class IBotKind(ABC):
         default, so a kind that recovers nothing of its own declares nothing and no implementer
         changes (a port gaining an `@abstractmethod` would change every one, `BUG-026`)."""
         return RecoveryLayer(self.kind_id)
+
+    def held_entry(self, inputs: BotKindInputs) -> HeldEntryIntent | None:
+        """The entry order this kind asks the exchange to hold for it, or `None` when it keeps the
+        sampled gate (`EPIC-049`, decision D1, D4). A kind that has a trigger price and can enter
+        with a resting limit returns the order's shape; a kind with no trigger, a NEUTRAL grid
+        (it has no trigger) or a venue whose entry cannot be a limit returns `None`.
+
+        Concrete and **closed by default**, so no kind places an order until it opts in and no
+        implementer changes (a port gaining an `@abstractmethod` would change every one, `BUG-026`).
+
+        @par Extension cases (none is built; each is one override, no change to the keeper)
+          · a DCA kind's first buy at a price;
+          · a signal kind whose entry is "buy at or below X";
+          · a Futures SHORT: a `SELL` limit at or above the trigger (`EPIC-049F`);
+          · a held ladder: a second intent shape behind the same method (decision D22);
+          · a conditional entry (a stop entry buys on the way up): another intent shape, never
+            another port."""
+        return None
 
     def backtester(self) -> IKindBacktester | None:
         """The kind's backtest, or `None` when it has none (`EPIC-040B`). Concrete and `None` by

@@ -480,6 +480,24 @@ the request (`.../protective_stop_request.py` → `protective_stop_request`). In
 gains `close_position` and `working_type` (`trading/contracts/order.py` → `Order`), carried by the
 existing Algo Order mapping.
 
+## Built: the held entry's seam, record and verdict (EPIC-049C; nothing calls them yet)
+
+A kind that has a trigger price and can enter with a resting limit declares it with
+`IBotKind.held_entry` (`bots/contracts/i_bot_kind.py` → `IBotKind.held_entry`), concrete and `None`
+by default so no implementer changes; its answer is a frozen `HeldEntryIntent`
+(`bots/contracts/held_entry_intent.py` → `HeldEntryIntent`). The bot's own account of the order is
+`HeldEntryRecord` (`bots/contracts/held_entry_record.py` → `HeldEntryRecord`, `HeldEntryTiming`),
+stored as one optional key of a kind's runtime through the kind-neutral codec
+(`bots/contracts/held_entry_codec.py` → `encode_held_entry`, `decode_held_entry`; the Grid keeps it in
+`GridRuntime.held_entry`, absent for a sampled bot). Its lifecycle is one table
+(`bots/domain/held_entry_fsm_matrix.py` → `HELD_ENTRY_TRANSITIONS`) and what to do about it is one pure
+function, the decision's verdict table (`bots/domain/held_entry_verdict.py` → `held_entry_verdict`):
+it takes the record, the evidence, the moment and the bounds, never a clock, and an unread answer
+never acts. The lifecycle gained one event, `entry_filled`, from `AWAITING_RANGE` and `RECOVERING` to
+`STARTING` (`bots/domain/bot_lifecycle_fsm_matrix.py` → `BotLifecycleEvent.ENTRY_FILLED`). No production
+code calls any of this until `EPIC-049D` (the keeper) and `EPIC-049E` (the fill, the restart, the stop
+and the Grid's opt-in).
+
 ## Built: the halt-recovery policy and ledger
 
 *Which halts are transient, and how many attempts has a bot used?* Plain data and pure functions in the
