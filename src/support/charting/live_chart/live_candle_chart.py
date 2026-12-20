@@ -27,6 +27,9 @@ from Sagittarius_Elite_Warrior.src.support.charting.chart_card.kline_mapping imp
     map_klines,
     map_volume,
 )
+from Sagittarius_Elite_Warrior.src.support.charting.live_chart.candle_gap_watch import (
+    CandleGapWatch,
+)
 from Sagittarius_Elite_Warrior.src.support.charting.live_chart.chart_failure_notice import (
     ChartFailureChannel,
 )
@@ -102,6 +105,7 @@ class LiveCandleChart(QObject):
         self._state = LiveChartState.HISTORY
         self._error = ""
         self._last_update: float | None = None
+        self._gap_watch = CandleGapWatch()
         self._token = CancellationToken()
         #: A first window was asked for and has not settled yet.
         self._pending = False
@@ -193,6 +197,7 @@ class LiveCandleChart(QObject):
         if symbol == self._symbol:
             return
         self._symbol = symbol
+        self._gap_watch.reset(clear_guard=True)
         self._chart.set_symbol_title(symbol)
         self._on_symbol_shown(symbol)
         self._restart()
@@ -261,8 +266,21 @@ class LiveCandleChart(QObject):
         closing a bar or updating the forming one. Call on the Qt thread."""
         if candle.symbol != self._symbol or candle.interval != self._interval:
             return
+        if self._live and not self._pending:
+            gap_from = self._gap_watch.should_reload(candle, self._interval)
+            if gap_from is not None:
+                logger.info(
+                    "[live-chart] %s %s gap detected (%s -> %s); reloading history [chart-gap]",
+                    self._symbol,
+                    self._interval,
+                    gap_from.isoformat(),
+                    candle.open_time.isoformat(),
+                )
+                self._restart()
+                return
         self._last_update = self._clock()
         draw_live_candle(self._chart, candle)
+        self._gap_watch.note_drawn(candle)
         self._on_candle_drawn(candle)
 
     def draw_history(self, klines: Sequence[MarketData]) -> None:
@@ -375,6 +393,7 @@ class LiveCandleChart(QObject):
     def _on_timeframe_changed(self, timeframe: str) -> None:
         if timeframe != self._interval:
             self._interval = timeframe
+            self._gap_watch.reset(clear_guard=True)
             if self._symbol:
                 self._restart()
 
@@ -395,5 +414,6 @@ class LiveCandleChart(QObject):
     ) -> None:
         self._chart.render_historical_data(candles)
         self._chart.render_historical_volume(volume)
+        self._gap_watch.note_history(klines)
         self._older.note_drawn(klines)
         self._on_history_drawn(klines)
