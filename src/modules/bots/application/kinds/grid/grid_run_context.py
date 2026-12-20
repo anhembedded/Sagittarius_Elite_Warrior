@@ -49,6 +49,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_entry_readiness impo
     IEntryReadiness,
     NoEntryReadiness,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_held_entry_source import (
+    IHeldEntrySource,
+    NoHeldEntrySource,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_monotonic_clock import (
     IMonotonicClock,
 )
@@ -157,6 +161,9 @@ class GridRunContext:
     #: What a Grid waiting for its range asks at the price that enters it (`EPIC-044`): the
     #: readiness of the plan, in the words of the Bots screen.
     entry_readiness: IEntryReadiness = field(default_factory=NoEntryReadiness)
+    #: The entry order this bot would hold on the exchange while it waits (`EPIC-049D`): none by
+    #: default, so a bot is a sampled bot until its kind opts in.
+    held_entry_source: IHeldEntrySource = field(default_factory=NoHeldEntrySource)
 
     @property
     def terms(self) -> ExchangeTerms:

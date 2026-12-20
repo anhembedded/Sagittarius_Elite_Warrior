@@ -112,6 +112,12 @@ class HeldEntryRecord:
         """The record with the executed quantity read, never lower than what it already holds."""
         return replace(self, executed=min(max(self.executed, executed), self.quantity))
 
+    def partly_filled(self, executed: Decimal, now: datetime) -> HeldEntryRecord:
+        """More of the order executed (also while a cancel is pending): the quantity grows, the
+        record is `PARTIAL` (or stays `ENDING`), and the first partial fill is remembered."""
+        moved = self.with_executed(executed).moved(HeldEntryEvent.PARTIALLY_FILLED)
+        return replace(moved.order_seen(), partial_since=self.partial_since or now)
+
     def ended(self, cause: HeldEntryEndCause) -> HeldEntryRecord:
         """The record ended by the exchange or by the bot, with its cause."""
         return replace(self.moved(HeldEntryEvent.ORDER_ENDED), end_cause=cause)

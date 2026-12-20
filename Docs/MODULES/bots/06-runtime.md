@@ -82,6 +82,28 @@ entry the range-exit close skips exactly one mark beat so a mark on a bound cann
 position in two beats (`GridPriceReaction`). A Resume of a bot that holds nothing, with the price
 outside the range, waits instead of laying a ladder (`GridResumeSequence.propose`).
 
+## Built: a waiting Grid holds its entry as an order (EPIC-049D; no kind opts in yet)
+
+When a Grid starts to wait (`PRICE_OUTSIDE_RANGE`, from a Start or a flat Resume) its kind may declare an
+entry order (`IHeldEntrySource.intent_at`); with the default source, which every bot has until `EPIC-049E`,
+nothing below happens. `GridHeldEntry.arm` judges the arm first (`held_entry_arming.py` → `judge_arm`: the
+price strictly on the worse side of the trigger, the exchange's price band, the free balance, trading on, the
+owner budget registered), then `HeldEntryKeeper.arm` saves the record `SENDING` and sends the limit under that
+saved id. While the record owns the entry `GridRangeEntry.on_price` returns before the sampled gate (H1).
+
+The check is the verdict table (`held_entry_verdict.py` → `held_entry_verdict`) driven by one read of the order
+by client id (`BotAccountReads.read_order`, keeping "no such order" apart from "could not ask"): every 45 s
+(9 beats of the price watch), every beat while a send's answer is lost or a cancel is pending, and every 30 minutes
+whenever six reads in a row were unread (in any state) or the order could not be found after the search; a notice
+that would repeat is said once. A record is saved before the order or a cancel is sent, and nothing is sent when
+the store did not take it. The read carries no priority, so it is routine in `exchange_call_policy` and a closed
+weight gate refuses it. The user stream only prompts a read (`GridHeldEntry.on_order_mentioned`);
+the read decides. A read costs one status request (4 weight on Spot, probe R3): five waiting bots cost at most
+seven reads a minute. A resend of a lost answer waits for `sent_at` + `recvWindow` (5 s) + 5 s and two reads of
+"none"; a replacement is a new client id, at most twice and 60 s apart; a cancel the bot did not ask for is never
+replaced. Everything ends in the sampled gate with one `BotHeldEntryEvent`, except an order that may still
+stand, which keeps the gate off and says so.
+
 ## Built: the stop-to-liquidation floor (`BOT-227`)
 
 *How far before its estimated liquidation must a Futures exit sit?* At least the larger of the owner's 1 % of the exit and half a daily ATR (`bots/domain/grid/futures_liq_gap_floor.py` → `liq_gap_floor`; the thresholds `FuturesGridThresholds.min_liq_gap_ratio`, `min_liq_gap_atr`): the ATR can only raise the floor. The Plan (`bots/domain/grid/futures_grid_checks.py` → `judge_futures_plan`) and the Start (`bots/application/services/venue/futures_start_checks.py` → `FuturesStartChecks.refusal`) call the same function, with the ATR one reader gives both (`bots/application/kinds/grid/daily_atr_reader.py` → `DailyAtrReader.read`: the stored daily candles of the venue's own market, never fetched). Candles missing, fewer than 15, or with the newest over two days old give no ATR, and the floor is the 1 % alone: the refusal's words and a `[plan-risk]` line say so (`FuturesStartReads.daily_atr_reading`). Decision: `Tasks/epics/EPIC-039_futures_venue_profile/DECISION_2026-10-22_the_liquidation_floor_follows_the_daily_atr.md`. **Limit:** the multiple is proposed, not yet confirmed by the owner.

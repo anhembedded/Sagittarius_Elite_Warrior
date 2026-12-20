@@ -27,6 +27,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_fact
 from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_fill_announcer import (
     GridFillAnnouncer,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_held_entry import (
+    GridHeldEntry,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_housekeeping import (
     GridHousekeeping,
 )
@@ -172,9 +175,10 @@ class GridExecutor(IBotExecutor):
         )
         self._status = SymbolStatusGate(context)
         self._storage = GridStorageWatch(context)
+        held = GridHeldEntry(context, self._status)
         self._resume = GridResumeSequence(
             context,
-            ResumeParts(self._start, self._status, self._storage, exposure.check),
+            ResumeParts(self._start, self._status, self._storage, exposure.check, held),
         )
         self._reconciler = GridReconciler(context, exposure.check)
         self._placer = GridLadderPlacer(context, exposure.flags)
@@ -198,7 +202,7 @@ class GridExecutor(IBotExecutor):
             self._covered_wait,
         )
         self._entry = GridRangeEntry(
-            context, self._status, GridHousekeeping(context), self._start.run
+            context, self._status, GridHousekeeping(context), self._start.run, held
         )
         self._prices = GridPriceReaction(
             context,
@@ -236,6 +240,7 @@ class GridExecutor(IBotExecutor):
                 else None,
                 exposure.protection,
                 self._halt_recovery,
+                held,
             ),
             self._post,
             self._forget_proposal,

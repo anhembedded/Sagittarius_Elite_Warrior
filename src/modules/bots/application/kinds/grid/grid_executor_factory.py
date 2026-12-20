@@ -93,6 +93,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_fresh_price_reader i
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_grid_budgets import (
     IGridBudgets,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_held_entry_source import (
+    IHeldEntrySource,
+    NoHeldEntrySource,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_monotonic_clock import (
     IMonotonicClock,
 )
@@ -182,6 +186,8 @@ class GridExecutorDeps:
     marks: SharedMarkReads | None = None
     #: What a Grid waiting for its range asks at the price that enters it (`EPIC-044`).
     entry_readiness: IEntryReadiness = field(default_factory=NoEntryReadiness)
+    #: The entry order a bot would hold while it waits (`EPIC-049D`); none by default.
+    held_entry: IHeldEntrySource = field(default_factory=NoHeldEntrySource)
 
 
 class GridExecutorFactory(IBotExecutorFactory):
@@ -242,6 +248,7 @@ class GridExecutorFactory(IBotExecutorFactory):
             halts=halts,
             streams=deps.user_streams,
             entry_readiness=deps.entry_readiness,
+            held_entry_source=deps.held_entry,
             settings_check=partial(
                 deps.settings_gate.verify,
                 GateRequest(
