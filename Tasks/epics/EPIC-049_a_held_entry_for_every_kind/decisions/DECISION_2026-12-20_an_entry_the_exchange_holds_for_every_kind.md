@@ -127,7 +127,7 @@ Scores 1 (poor) to 5 (strong) are the author's judgement against the criteria; t
 
 A leads on the sum because it risks nothing, and it is the option that **fails the owner's goal** (CR-1 = 1, BUG-276 stays open as a miss). C is the only option that meets CR-1 and CR-2 at once; its CR-3 and CR-4 scores are what §4–§6 and D8–D15 are built to raise. B narrows the gap, never closes it, and costs weight on a venue with a reserve (`BOT-221`). E is the right later variant for Spot and Futures if the probe shows an attached protective order exists on the owner's account, and is not available to build now (⚠️). F buys above the limit: it breaks ADR 046 D1.
 
-**Recommendation: C**, Spot first (D17), behind the owner's confirmation of scope (O5 = B: probe and seam confirmed, the rest waits for O5b), (O6 is answered: D23).
+**Recommendation: C**, Spot first (D17), behind the owner's confirmation of scope (O5 = B: probe and seam confirmed, the rest waits for O5b); O6 is answered (D23).
 
 ## 4. The design
 
