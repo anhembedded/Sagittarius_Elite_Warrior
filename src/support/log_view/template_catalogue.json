@@ -169,6 +169,7 @@
 ["sdsss", "Bot ", ": opening buy slice ", " of ", " USDT -> ", " ", ""],
 ["ssss", "Bot ", ": opening counted from the exchange's record: a position of ", ", the ladder's reduce-only ", "s add up to ", " [position-opened]"],
 ["sssss", "Bot ", ": opening fill ", " of ", " booked from the exchange's record: ", " at ", " [opening-fills]"],
+["ssfdd", "Bot ", ": opening not yet in the exchange's history (", "); waiting ", "s to re-read (", "/", ") [opening-retry]"],
 ["ss", "Bot ", ": opening slice ", " is not in the history yet; the stream will report its fills [opening-fills]"],
 ["sdsss", "Bot ", ": opening slice ", " of ", " -> ", " ", ""],
 ["ssss", "Bot ", ": opening slice ", ": the history shows ", " of the ", " it executed; the stream will report the rest [opening-fills]"],
