@@ -44,11 +44,16 @@ _ENDED_CAUSE: dict[OrderStatus, HeldEntryEndCause] = {
 
 
 def beats_between_reads(record: HeldEntryRecord, timing: HeldEntryTiming) -> int:
-    """How many beats pass between two reads of the order in this state."""
+    """How many beats pass between two reads of the order in this state: every beat while a
+    send's answer is lost or a cancel pends, 45 s for a resting order, and 30 minutes whenever
+    reads keep failing or the order could not be found after the search (decision D23)."""
+    gave_up_finding_it = (
+        record.state is HeldEntryState.ENDING and record.reconstruction_tried
+    )
+    if record.unread_reads >= timing.unread_alert_after or gave_up_finding_it:
+        return UNREAD_RETRY_EVERY_BEATS
     if record.state in (HeldEntryState.SENDING, HeldEntryState.ENDING):
         return BUSY_CHECK_EVERY_BEATS
-    if record.unread_reads >= timing.unread_alert_after:
-        return UNREAD_RETRY_EVERY_BEATS
     return CHECK_EVERY_BEATS
 
 

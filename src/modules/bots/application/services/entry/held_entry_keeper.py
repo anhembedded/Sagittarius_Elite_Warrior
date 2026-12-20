@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from decimal import Decimal
 
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.entry.held_entry_outcomes import (
     after_end_holding,
@@ -81,6 +80,7 @@ class HeldEntryKeeper:
         self._record: HeldEntryRecord | None = host.load_record()
         self._intent: HeldEntryIntent | None = None
         self._beats = 0
+        self._unknown_told: str | None = None
 
     @property
     def record(self) -> HeldEntryRecord | None:
@@ -121,17 +121,18 @@ class HeldEntryKeeper:
             sent_at=now,
             placed_at=now,
         )
-        self._save(record)
+        if not self._save(record):
+            # Record, then send (D7): an order must not stand on a record only memory holds.
+            self._drop()
+            self._host.tell(
+                HeldEntryNotice(
+                    HeldEntryNoticeKind.FELL_BACK_REFUSED,
+                    "the record could not be saved",
+                )
+            )
+            return False
         self._send(record, intent, resend=False)
         return self.is_live
-
-    def on_stream_event(
-        self, client_order_id: str, status: OrderStatus, executed: Decimal
-    ) -> None:
-        """The user stream said something about one of the bot's orders."""
-        record = self._record
-        if record is not None and client_order_id in record.episode_ids:
-            self._carry_out(stream_event(status, executed))
 
     def on_prompt(self) -> None:
         """The stream mentioned the order, in a way that carries no status (a fill report, an end
@@ -157,8 +158,8 @@ class HeldEntryKeeper:
         record = self._record
         if record is None or is_terminal(record.state):
             return
-        self._save(record.moved(HeldEntryEvent.CANCEL_ASKED))
-        self._cancel_and_read()
+        if self._save(record.moved(HeldEntryEvent.CANCEL_ASKED)):
+            self._cancel_and_read()
 
     def _read_and_carry_out(self) -> None:
         record = self._record
@@ -206,7 +207,7 @@ class HeldEntryKeeper:
             _A.END_NOTHING_FILLED: self._end_nothing_filled,
             _A.READ_TRADES_FIRST: self._read_trades,
             _A.CANCEL_AND_REREAD: self._cancel_and_reread,
-            _A.HALT_ENTRY_UNKNOWN: self._notice(HeldEntryNoticeKind.ENTRY_UNKNOWN),
+            _A.HALT_ENTRY_UNKNOWN: lambda record, _: self._tell_unknown_once(record),
             _A.ALERT_UNREAD: self._notice(HeldEntryNoticeKind.CANNOT_VERIFY),
         }
 
@@ -242,24 +243,40 @@ class HeldEntryKeeper:
     def _resend(self, record: HeldEntryRecord, _: HeldEntryEvidence) -> None:
         intent = self._intent
         if intent is None:
+            self._tell_unknown_once(record)
             return
-        self._send(record.resent(self._host.now()), intent, resend=True)
+        resent = record.resent(self._host.now())
+        if self._save(resent):
+            self._send(resent, intent, resend=True)
 
     def _replace(self, record: HeldEntryRecord, _: HeldEntryEvidence) -> None:
         intent = self._intent
-        if intent is None or not self._host.replacement_allowed():
-            self._fall_back(
-                record, HeldEntryNoticeKind.FELL_BACK_ENDED, HeldEntryEndCause.GAVE_UP
-            )
+        if intent is None:
+            self._tell_unknown_once(record)
+            return
+        if not self._host.replacement_allowed():
+            self._fall_back(HeldEntryNoticeKind.FELL_BACK_ENDED)
             return
         replacement = record.replaced_by(
             self._host.new_client_order_id(), self._host.now()
         )
-        self._save(replacement)
+        if not self._save(replacement):
+            return
         self._host.tell(
             HeldEntryNotice(HeldEntryNoticeKind.REPLACED, replacement.client_order_id)
         )
         self._send(replacement, intent, resend=False)
+
+    def _tell_unknown_once(self, record: HeldEntryRecord) -> None:
+        """An order that may still stand and that the bot cannot act on (no intent to resend or
+        replace it from, or the search for it ended): said once per record, never every beat."""
+        if self._unknown_told != record.client_order_id:
+            self._unknown_told = record.client_order_id
+            self._host.tell(
+                HeldEntryNotice(
+                    HeldEntryNoticeKind.ENTRY_UNKNOWN, record.client_order_id
+                )
+            )
 
     def _fall_back_spent(
         self, record: HeldEntryRecord, evidence: HeldEntryEvidence
@@ -271,16 +288,18 @@ class HeldEntryKeeper:
             if evidence.status is None
             else HeldEntryNoticeKind.FELL_BACK_ENDED
         )
-        self._fall_back(record, kind, HeldEntryEndCause.GAVE_UP)
+        self._fall_back(kind)
 
     def _fall_back_cancelled(
         self, record: HeldEntryRecord, _: HeldEntryEvidence
     ) -> None:
         kind = HeldEntryNoticeKind.FELL_BACK_CANCELLED_BY_OTHERS
-        self._fall_back(record, kind, HeldEntryEndCause.CANCELLED_BY_OTHERS)
+        self._fall_back(kind)
 
     def _retry_cancel(self, record: HeldEntryRecord, _: HeldEntryEvidence) -> None:
-        self._cancel_and_read()
+        """The cancel did not end the order: ask again, once. The read is the next beat's, so a
+        cancel that never works cannot become a burst of requests."""
+        self._exchange.cancel(record.client_order_id)
 
     def _end_nothing_filled(
         self, record: HeldEntryRecord, _: HeldEntryEvidence
@@ -300,8 +319,8 @@ class HeldEntryKeeper:
             self._save(record.reconstruction_done())
 
     def _cancel_and_reread(self, record: HeldEntryRecord, _: HeldEntryEvidence) -> None:
-        self._save(record.moved(HeldEntryEvent.CANCEL_ASKED))
-        self._cancel_and_read()
+        if self._save(record.moved(HeldEntryEvent.CANCEL_ASKED)):
+            self._cancel_and_read()
 
     def _notice(self, kind: HeldEntryNoticeKind) -> _Handler:
         """A handler that only tells the owner `kind` (the bot's halt for it is `EPIC-049E`)."""
@@ -314,7 +333,6 @@ class HeldEntryKeeper:
     def _send(
         self, record: HeldEntryRecord, intent: HeldEntryIntent, *, resend: bool
     ) -> None:
-        self._save(record)
         result = self._exchange.place(record.client_order_id, intent)
         if result.answer is PlaceAnswer.PLACED:
             self._save(record.acknowledged_at(self._host.now()))
@@ -326,20 +344,11 @@ class HeldEntryKeeper:
             )
         elif result.answer is PlaceAnswer.RATE_LIMITED:
             if not resend:
-                self._fall_back(
-                    record,
-                    HeldEntryNoticeKind.FELL_BACK_REFUSED,
-                    HeldEntryEndCause.REFUSED_ON_SEND,
-                )
+                self._fall_back(HeldEntryNoticeKind.FELL_BACK_REFUSED)
         elif resend:
             self._read_after_a_refused_resend()
         else:
-            self._fall_back(
-                record,
-                HeldEntryNoticeKind.FELL_BACK_REFUSED,
-                HeldEntryEndCause.REFUSED_ON_SEND,
-                result.detail,
-            )
+            self._fall_back(HeldEntryNoticeKind.FELL_BACK_REFUSED, result.detail)
 
     def _read_after_a_refused_resend(self) -> None:
         """A resend the exchange refused is most likely a duplicate: the first order stands, and
@@ -351,11 +360,7 @@ class HeldEntryKeeper:
         if reading.kind is ReadKind.FOUND:
             self._carry_out(evidence_of(reading))
         elif reading.kind is ReadKind.ABSENT:
-            self._fall_back(
-                record,
-                HeldEntryNoticeKind.FELL_BACK_REFUSED,
-                HeldEntryEndCause.REFUSED_ON_SEND,
-            )
+            self._fall_back(HeldEntryNoticeKind.FELL_BACK_REFUSED)
 
     def _cancel_and_read(self) -> None:
         record = self._record
@@ -373,19 +378,13 @@ class HeldEntryKeeper:
 
     # --- the record -------------------------------------------------------------------
 
-    def _fall_back(
-        self,
-        record: HeldEntryRecord,
-        kind: HeldEntryNoticeKind,
-        cause: HeldEntryEndCause,
-        detail: str = "",
-    ) -> None:
-        """The order is proven gone with nothing filled: the sampled gate is back, said once."""
+    def _fall_back(self, kind: HeldEntryNoticeKind, detail: str = "") -> None:
+        """The order is proven gone with nothing filled: the record is dropped, the sampled gate
+        is back, and the owner is told once."""
         logger.warning(
             "Bot entry: falling back to the sampled gate, %s [held-entry-fallback]",
             kind.value,
         )
-        self._save(record.ended(cause) if not is_terminal(record.state) else record)
         self._host.tell(HeldEntryNotice(kind, detail))
         self._drop()
 
@@ -393,6 +392,7 @@ class HeldEntryKeeper:
         self._record = None
         self._host.save_record(None)
 
-    def _save(self, record: HeldEntryRecord) -> None:
+    def _save(self, record: HeldEntryRecord) -> bool:
+        """Keep the record in memory and in the store; answers whether the store took it."""
         self._record = record
-        self._host.save_record(record)
+        return self._host.save_record(record)

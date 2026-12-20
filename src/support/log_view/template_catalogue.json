@@ -229,7 +229,7 @@
 ["sss", "Bot ", ": the open orders of ", " could not be read (", ") [other-owner]"],
 ["s", "Bot ", ": the open protective stops could not be read [protective-stop]"],
 ["ss", "Bot ", ": the order ", " could not be read"],
-["ss", "Bot ", ": the order ", " could not be read [held-entry-unread]"],
+["sss", "Bot ", ": the order ", " could not be read (", ") [held-entry-unread]"],
 ["ss", "Bot ", ": the order session was opened for ", "; waiting for its own resume [recovering-waits]"],
 ["s", "Bot ", ": the plan has no stop loss, so no stop stands on the exchange and the position is unprotected if the app stops [protective-stop]"],
 ["ss", "Bot ", ": the plan's risk could not be judged: ", " [plan-risk]"],

@@ -105,9 +105,10 @@ class GridHeldEntryHost(IHeldEntryHost):
     def load_record(self) -> HeldEntryRecord | None:
         return self._context.state.runtime.held_entry
 
-    def save_record(self, record: HeldEntryRecord | None) -> None:
+    def save_record(self, record: HeldEntryRecord | None) -> bool:
         state = self._context.state
         state.update(replace(state.runtime, held_entry=record))
+        return state.storage_failure is None
 
     def tell(self, notice: HeldEntryNotice) -> None:
         context = self._context
@@ -199,4 +200,10 @@ class GridHeldEntry:
                 GatewayHeldEntryExchange(self._context.gateway),
                 GridHeldEntryHost(self._context, self._status, self._housekeeping),
             )
+            record = self._context.state.runtime.held_entry
+            if record is not None:
+                # A restored record needs the order it was sent from to resend or replace it.
+                intent = self._context.held_entry_source.intent_at(record.price)
+                if intent is not None:
+                    self._keeper.attach(intent)
         return self._keeper

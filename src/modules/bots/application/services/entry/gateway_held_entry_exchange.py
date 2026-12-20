@@ -70,13 +70,15 @@ class GatewayHeldEntryExchange(IHeldEntryExchange):
 
 
 def _place_result(outcome: OrderOutcome) -> PlaceResult:
+    """Only an answer that names a refusal is a refusal. A fault, with or without an id, may have
+    reached the exchange (a transport error after the request left): the keeper reads the order by
+    its saved id before it concludes anything (decision §5, unknown never acts)."""
     if outcome.kind is OrderOutcomeKind.DONE:
         return PlaceResult(PlaceAnswer.PLACED)
     if outcome.kind in (OrderOutcomeKind.RATE_LIMITED, OrderOutcomeKind.PACED):
         return PlaceResult(
             PlaceAnswer.RATE_LIMITED, outcome.detail, outcome.retry_after
         )
-    if outcome.kind is OrderOutcomeKind.FAULT and outcome.client_order_id:
-        # `OrderOutcomeUnknownError`: the order may be live (the gateway carries its id).
+    if outcome.kind is OrderOutcomeKind.FAULT:
         return PlaceResult(PlaceAnswer.UNANSWERED, outcome.detail)
     return PlaceResult(PlaceAnswer.REFUSED, outcome.detail)

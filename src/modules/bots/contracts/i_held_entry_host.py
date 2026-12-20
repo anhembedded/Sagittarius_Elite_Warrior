@@ -61,8 +61,10 @@ class IHeldEntryHost(ABC):
         """The bot's saved record, or `None` for a sampled bot."""
 
     @abstractmethod
-    def save_record(self, record: HeldEntryRecord | None) -> None:
-        """Save the record (before the order is sent), or drop it with `None`."""
+    def save_record(self, record: HeldEntryRecord | None) -> bool:
+        """Save the record (before the order is sent), or drop it with `None`; answers whether the
+        store took it. An order is never sent, and a cancel never asked for, on a record that is
+        only in memory (decision D7: record, then send)."""
 
     @abstractmethod
     def tell(self, notice: HeldEntryNotice) -> None:

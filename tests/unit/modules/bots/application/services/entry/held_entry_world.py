@@ -80,6 +80,9 @@ class FakeHeldEntryExchange(IHeldEntryExchange):
     trades: Decimal | None = None
     #: A cancel finds the order filled first (R6).
     fill_before_cancel: bool = False
+    #: A cancel is accepted but the order stays open (the probe never saw it; the keeper must not
+    #: loop on it).
+    cancel_leaves_it_open: bool = False
     #: The in-flight request lands just before the next placement is judged (a duplicate then).
     land_before_next_place: bool = False
 
@@ -128,7 +131,8 @@ class FakeHeldEntryExchange(IHeldEntryExchange):
             OrderStatus.PARTIALLY_FILLED,
         ):
             return CancelAnswer.GONE
-        order.status = OrderStatus.CANCELED
+        if not self.cancel_leaves_it_open:
+            order.status = OrderStatus.CANCELED
         return CancelAnswer.ACCEPTED
 
     def traded_quantity(self, client_order_id: str, since: datetime) -> Decimal | None:
@@ -151,6 +155,8 @@ class FakeHeldEntryHost(IHeldEntryHost):
         self.saves: list[HeldEntryRecord | None] = []
         self.notices: list[HeldEntryNotice] = []
         self.replacement_wanted = True
+        #: The store refuses every write (a full disk).
+        self.store_fails = False
         self._ids = 0
         #: What the exchange held at the moment of each save (record-then-send proof).
         self.on_save: list[object] = []
@@ -171,9 +177,12 @@ class FakeHeldEntryHost(IHeldEntryHost):
     def load_record(self) -> HeldEntryRecord | None:
         return self.record
 
-    def save_record(self, record: HeldEntryRecord | None) -> None:
-        self.record = record
+    def save_record(self, record: HeldEntryRecord | None) -> bool:
         self.saves.append(record)
+        if self.store_fails:
+            return False
+        self.record = record
+        return True
 
     def tell(self, notice: HeldEntryNotice) -> None:
         self.notices.append(notice)
@@ -213,3 +222,8 @@ def bare_world() -> World:
     exchange = FakeHeldEntryExchange()
     host = FakeHeldEntryHost()
     return World(HeldEntryKeeper(exchange, host), exchange, host)
+
+
+def sizes(world: World) -> tuple[int, int]:
+    """How many orders were sent and how many cancels asked of the exchange so far."""
+    return len(world.exchange.placements), world.exchange.cancels

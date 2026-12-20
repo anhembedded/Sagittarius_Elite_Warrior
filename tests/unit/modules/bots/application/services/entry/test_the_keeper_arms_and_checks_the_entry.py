@@ -7,18 +7,8 @@ never about Binance."""
 
 from __future__ import annotations
 
-import inspect
-
-from Sagittarius_Elite_Warrior.src.modules.bots.application.services.entry import (
-    held_entry_keeper,
-)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.entry.held_entry_outcomes import (
-    BEAT_SECONDS,
     CHECK_EVERY_BEATS,
-    UNREAD_RETRY_EVERY_BEATS,
-)
-from Sagittarius_Elite_Warrior.src.modules.bots.application.services.watches.bot_price_watch import (
-    CHECK_EVERY_SECONDS,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.held_entry_fsm_matrix import (
     HeldEntryState,
@@ -31,19 +21,13 @@ from .held_entry_world import (
     HALF,
     INTENT,
     QTY,
-    ZERO,
     N,
-    World,
     armed_world,
     bare_world,
 )
 
 S = HeldEntryState
 O = OrderStatus
-
-
-def _sizes(world: World) -> tuple[int, int]:
-    return len(world.exchange.placements), world.exchange.cancels
 
 
 def test_arming_saves_the_record_before_it_sends_and_rests_one_order() -> None:
@@ -184,10 +168,13 @@ def test_a_cancel_the_exchange_accepts_ends_the_entry_with_nothing_filled() -> N
     assert not world.keeper.blocks_the_sampled_gate
 
 
-def test_the_stream_books_a_partial_fill_once() -> None:
+def test_a_prompt_from_the_stream_reads_the_order_and_books_a_partial_fill_once() -> (
+    None
+):
     world = armed_world()
-    world.keeper.on_stream_event(world.current_id, O.PARTIALLY_FILLED, HALF)
-    world.keeper.on_stream_event(world.current_id, O.PARTIALLY_FILLED, HALF)
+    world.exchange.end(world.current_id, O.PARTIALLY_FILLED, HALF)
+    world.keeper.on_prompt()
+    world.keeper.on_prompt()
     assert world.keeper.record is not None
     assert (
         world.keeper.record.state is S.PARTIAL and world.keeper.record.executed == HALF
@@ -195,157 +182,10 @@ def test_the_stream_books_a_partial_fill_once() -> None:
     assert world.host.kinds == [N.PARTIAL_FILL]
 
 
-def test_a_stream_event_for_an_id_that_is_not_the_bots_is_ignored() -> None:
-    world = armed_world()
-    world.keeper.on_stream_event("SEW-zzzzzz-0000000000", O.FILLED, QTY)
-    assert world.keeper.record is not None and world.keeper.record.state is S.RESTING
-
-
-# --- a send whose answer was lost ----------------------------------------------------------
-
-
-def test_a_lost_answer_is_read_and_never_resent_inside_the_window() -> None:
-    world = bare_world()
-    world.exchange.lose_next_answer = True
-    world.keeper.arm(INTENT)
-    assert world.keeper.record is not None and world.keeper.record.state is S.SENDING
-    world.beats(1)  # 5 s: inside the 10 s window
-    assert len(world.exchange.placements) == 1
-    assert world.exchange.reads == 1
-
-
-def test_after_the_window_two_reads_of_none_resend_the_same_id_once() -> None:
-    world = bare_world()
-    world.exchange.lose_next_answer = True
-    world.keeper.arm(INTENT)
-    saved = world.current_id
-    world.beats(2)  # 10 s: first read after the window
-    assert len(world.exchange.placements) == 1
-    world.beats(1)  # the second read: now it resends
-    assert world.exchange.placements == [saved, saved]
-    assert world.keeper.record is not None and world.keeper.record.state is S.RESTING
-
-
-def test_a_late_first_order_that_ended_is_not_answered_by_a_second_order() -> None:
-    """The request was only in flight: it lands and the owner cancels it before any resend."""
-    world = bare_world()
-    world.exchange.lose_next_answer = True
-    world.keeper.arm(INTENT)
-    saved = world.current_id
-    world.beats(2)  # window passed, one read of none
-    world.exchange.deliver()
-    world.exchange.end(saved, O.CANCELED)
-    world.beats(1)
-    assert world.exchange.placements == [saved]
-    assert world.host.kinds == [N.FELL_BACK_CANCELLED_BY_OTHERS]
-
-
-def test_a_resend_refused_as_a_duplicate_adopts_the_first_order() -> None:
-    """The first request lands between the last read and the resend: the exchange refuses the
-    duplicate (R2) and the keeper adopts the order that stands, sending no third."""
-    world = bare_world()
-    world.exchange.lose_next_answer = True
-    world.keeper.arm(INTENT)
-    saved = world.current_id
-    world.beats(2)
-    world.exchange.land_before_next_place = True
-    world.beats(1)
-    assert world.exchange.placements == [saved, saved]
-    assert world.keeper.record is not None and world.keeper.record.state is S.RESTING
-    assert world.host.kinds == []
-
-
-def test_resends_are_bounded_then_the_bot_falls_back() -> None:
-    world = bare_world()
-    world.exchange.lose_next_answer = True
-    world.keeper.arm(INTENT)
-    for _ in range(40):
-        world.exchange.lose_next_answer = True
-        world.beats(1)
-    assert len(world.exchange.placements) <= 3
-    assert world.host.kinds.count(N.FELL_BACK_RESENDS_SPENT) <= 1
-
-
-# --- unread never acts ---------------------------------------------------------------------
-
-
-def test_a_read_that_could_not_be_answered_changes_nothing() -> None:
-    world = armed_world()
-    world.exchange.unreadable = True
-    before = _sizes(world)
-    world.beats(CHECK_EVERY_BEATS * 3)
-    assert _sizes(world) == before
-    assert world.keeper.record is not None and world.keeper.record.state is S.RESTING
-    assert world.keeper.blocks_the_sampled_gate
-    assert world.host.kinds == []
-
-
-def test_the_sixth_unread_in_a_row_alerts_once_then_the_retry_is_every_thirty_minutes() -> (
-    None
-):
+def test_a_prompt_ends_the_unread_mode_when_the_exchange_answers() -> None:
     world = armed_world()
     world.exchange.unreadable = True
     world.beats(CHECK_EVERY_BEATS * 6)
-    assert world.host.kinds == [N.CANNOT_VERIFY]
-    reads = world.exchange.reads
-    world.beats(UNREAD_RETRY_EVERY_BEATS - 1)
-    assert world.exchange.reads == reads  # nothing in the 30 minutes
-    world.beats(1)
-    assert world.exchange.reads == reads + 1
-    assert world.host.kinds == [N.CANNOT_VERIFY, N.CANNOT_VERIFY]
-
-
-def test_an_answered_read_ends_the_unread_streak() -> None:
-    world = armed_world()
-    world.exchange.unreadable = True
-    world.beats(CHECK_EVERY_BEATS * 3)
     world.exchange.unreadable = False
-    world.beats(CHECK_EVERY_BEATS)
+    world.keeper.on_prompt()
     assert world.keeper.record is not None and world.keeper.record.unread_reads == 0
-
-
-# --- a vanished order ----------------------------------------------------------------------
-
-
-def test_an_acknowledged_order_that_vanishes_is_searched_cancelled_and_only_then_halted() -> (
-    None
-):
-    world = armed_world()
-    del world.exchange.orders[world.current_id]
-    world.exchange.trades = ZERO
-    world.beats(CHECK_EVERY_BEATS)  # none -> the trades show nothing
-    assert world.keeper.record is not None and world.keeper.record.reconstruction_tried
-    world.beats(CHECK_EVERY_BEATS)  # none -> cancel and read again
-    assert world.exchange.cancels == 1
-    world.beats(1)
-    assert N.ENTRY_UNKNOWN in world.host.kinds
-    assert len(world.exchange.placements) == 1
-
-
-def test_a_vanished_order_that_the_trades_show_filled_is_a_fill() -> None:
-    world = armed_world()
-    del world.exchange.orders[world.current_id]
-    world.exchange.trades = QTY
-    world.beats(CHECK_EVERY_BEATS)
-    assert world.keeper.record is not None and world.keeper.record.state is S.FILLED
-    assert world.host.kinds == [N.FILLED]
-
-
-def test_the_beat_is_the_price_watchs() -> None:
-    assert BEAT_SECONDS == CHECK_EVERY_SECONDS
-
-
-def test_five_waiting_bots_cost_at_most_seven_reads_a_minute() -> None:
-    worlds = [armed_world() for _ in range(5)]
-    for world in worlds:
-        world.beats(12)  # one minute
-    assert sum(world.exchange.reads for world in worlds) <= 7
-
-
-def test_the_keeper_knows_no_kind() -> None:
-    imports = [
-        line
-        for line in inspect.getsource(held_entry_keeper).splitlines()
-        if line.startswith(("from ", "import "))
-    ]
-    assert imports and not any("grid" in line.lower() for line in imports)

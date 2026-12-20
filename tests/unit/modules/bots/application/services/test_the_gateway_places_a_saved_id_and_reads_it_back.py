@@ -99,6 +99,19 @@ def test_an_answer_that_was_lost_is_unanswered_not_refused() -> None:
     )
 
 
+def test_a_fault_with_no_id_may_have_reached_the_exchange_so_it_is_unanswered() -> None:
+    """A transport error after the request left is not a refusal: the order may stand, and
+    dropping the record on it would give the sampled gate back beside a live order."""
+    submission = FakeOrderSubmission()
+    submission.submit_raises(RuntimeError("connection reset"))
+    gateway, _ = _gateway(submission)
+
+    assert (
+        GatewayHeldEntryExchange(gateway).place(_ID, _INTENT).answer
+        is PlaceAnswer.UNANSWERED
+    )
+
+
 def test_an_order_the_exchange_refuses_is_refused() -> None:
     submission = FakeOrderSubmission()
     submission.submit_raises(

@@ -204,11 +204,18 @@ class BotAccountReads:
             order = self._ports.account_activity.find_order(
                 self._identity.symbol, client_order_id
             )
-        except Exception:  # converted at this seam: an unread order is `UNREAD`
-            logger.exception(
-                "Bot %s: the order %s could not be read [held-entry-unread]",
+        except (
+            Exception
+        ) as unread:  # converted at this seam: an unread order is `UNREAD`
+            # An expected state (a closed weight gate, a rate limit, a lost answer), not a defect:
+            # a warning without a traceback. The call carries no priority, so it is `ROUTINE` in
+            # `exchange_call_policy` and a closed gate refuses it.
+            logger.warning(
+                "Bot %s: the order %s could not be read (%s) [held-entry-unread]",
                 self._identity.tag,
                 client_order_id,
+                type(unread).__name__,
+                exc_info=True,
             )
             return OrderReading(ReadKind.UNREAD)
         if order is None:

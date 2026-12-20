@@ -57,8 +57,10 @@ class _TriggerSource(IHeldEntrySource):
         )
 
 
-def _world(source: IHeldEntrySource | None) -> GridWorld:
-    world = grid_world(last_price=D(135), config=CONFIG, held_entry=source)
+def _world(
+    source: IHeldEntrySource | None, state: BotLifecycleState = S.STARTING
+) -> GridWorld:
+    world = grid_world(state=state, last_price=D(135), config=CONFIG, held_entry=source)
     world.snapshot.answer_with(
         ExchangeConnectionStatus(
             venue=TradingVenue.SPOT_TESTNET,
@@ -190,3 +192,41 @@ def test_an_order_that_vanished_is_never_placed_again_and_the_gate_stays_off() -
     )
     told = [getattr(event, "kind", None) for event in world.events.events]
     assert "entry_unknown" in told
+
+
+def test_a_flat_resume_that_waits_holds_its_entry_exactly_as_a_start_does() -> None:
+    world = _world(_TriggerSource(), S.HALTED)
+    world.derive("0")
+
+    world.executor.resume()
+
+    assert world.state() is S.AWAITING_RANGE
+    (order,) = _limit_buys(world)
+    record = world.runtime().held_entry
+    assert record is not None and record.client_order_id == order.client_order_id
+    _price_is(world, D(124))
+    assert _market_orders(world) == []
+
+
+def test_the_stream_mentioning_the_order_makes_the_bot_ask_the_exchange() -> None:
+    from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_order_events import (
+        BotOrderFill,
+    )
+
+    world = _world(_TriggerSource())
+    world.executor.start()
+    (order,) = _limit_buys(world)
+    asked: list[str] = []
+    find_order = world.activity.find_order
+
+    def spy(symbol: str, client_order_id: str):  # type: ignore[no-untyped-def]
+        asked.append(client_order_id)
+        return find_order(symbol, client_order_id)
+
+    world.activity.find_order = spy  # type: ignore[method-assign]
+
+    world.executor.facts.on_fill(
+        BotOrderFill(order.client_order_id, OrderSide.BUY, D(125), D("0.1"))
+    )
+
+    assert asked == [order.client_order_id]

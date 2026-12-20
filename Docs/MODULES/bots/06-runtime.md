@@ -93,8 +93,11 @@ saved id. While the record owns the entry `GridRangeEntry.on_price` returns befo
 
 The check is the verdict table (`held_entry_verdict.py` → `held_entry_verdict`) driven by one read of the order
 by client id (`BotAccountReads.read_order`, keeping "no such order" apart from "could not ask"): every 45 s
-(9 beats of the price watch), every beat while a send's answer is lost or a cancel is pending, every 30 minutes
-once six reads in a row were unread. The user stream only prompts a read (`GridHeldEntry.on_order_mentioned`);
+(9 beats of the price watch), every beat while a send's answer is lost or a cancel is pending, and every 30 minutes
+whenever six reads in a row were unread (in any state) or the order could not be found after the search; a notice
+that would repeat is said once. A record is saved before the order or a cancel is sent, and nothing is sent when
+the store did not take it. The read carries no priority, so it is routine in `exchange_call_policy` and a closed
+weight gate refuses it. The user stream only prompts a read (`GridHeldEntry.on_order_mentioned`);
 the read decides. A read costs one status request (4 weight on Spot, probe R3): five waiting bots cost at most
 seven reads a minute. A resend of a lost answer waits for `sent_at` + `recvWindow` (5 s) + 5 s and two reads of
 "none"; a replacement is a new client id, at most twice and 60 s apart; a cancel the bot did not ask for is never
