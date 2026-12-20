@@ -129,7 +129,7 @@ def test_the_bridge_serves_the_market_file_the_reads_file_the_venue_symbols_and_
             snapshot = bridge.call(1, "snapshot")["data"]
             assert isinstance(snapshot, dict)
             documents = snapshot["documents"]
-            assert sorted(documents) == ["market", "reads", "symbols"]
+            assert sorted(documents) == ["market", "queue", "reads", "symbols"]
             assert (documents["market"]["state"], documents["market"]["revision"]) == (
                 "live",
                 70,

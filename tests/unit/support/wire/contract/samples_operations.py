@@ -41,6 +41,15 @@ from Sagittarius_Elite_Warrior.src.modules.operations.contracts.market_data_docu
     MarketDataDocument,
     SymbolMarket,
 )
+from Sagittarius_Elite_Warrior.src.modules.operations.contracts.refresh_queue_document import (
+    RefreshQueueBot,
+    RefreshQueueCost,
+    RefreshQueueDocument,
+    RefreshQueueJob,
+    RefreshQueueSettings,
+    RefreshQueueVenue,
+    RefreshQueueView,
+)
 from Sagittarius_Elite_Warrior.src.modules.operations.contracts.venue_symbols_document import (
     VenueSymbolsDocument,
 )
@@ -211,4 +220,56 @@ def full_venue_symbols() -> VenueSymbolsDocument:
 def minimal_venue_symbols() -> VenueSymbolsDocument:
     return VenueSymbolsDocument(
         HostFactsHeader(1, WRITTEN, 30, pid=1), HostVenueSymbols()
+    )
+
+
+def full_refresh_queue() -> RefreshQueueDocument:
+    return RefreshQueueDocument(
+        HostFactsHeader(12, WRITTEN, 30, pid=4242),
+        RefreshQueueView(
+            settings=RefreshQueueSettings(Decimal(120), Decimal(3), 5, True),
+            venues=(
+                RefreshQueueVenue(
+                    "futures_mainnet",
+                    72,
+                    25,
+                    WRITTEN,
+                    "ceiling",
+                    (RefreshQueueCost("facts", 20),),
+                    WRITTEN,
+                    WRITTEN,
+                ),
+            ),
+            jobs=(
+                RefreshQueueJob(
+                    1, "facts", "uc6bf3", "futures_mainnet", "asked", WRITTEN, "next"
+                ),
+            ),
+            more_jobs=2,
+            bots=(
+                RefreshQueueBot(
+                    "uc6bf3",
+                    "futures_mainnet",
+                    "ETHUSDT",
+                    True,
+                    ("facts", "planner"),
+                    WRITTEN,
+                ),
+            ),
+            more_bots=1,
+        ),
+    )
+
+
+def minimal_refresh_queue() -> RefreshQueueDocument:
+    return RefreshQueueDocument(
+        HostFactsHeader(1, WRITTEN, 30, pid=1),
+        RefreshQueueView(
+            settings=RefreshQueueSettings(Decimal(120), Decimal(3), 5, False),
+            venues=(),
+            jobs=(),
+            more_jobs=0,
+            bots=(),
+            more_bots=0,
+        ),
     )

@@ -117,3 +117,6 @@ class VenueDues:
 
     def times(self) -> list[float]:
         return list(self._due.values())
+
+    def due_map(self) -> dict[TradingVenue, float]:
+        return dict(self._due)
