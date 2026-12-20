@@ -37,6 +37,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_fill
 from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_fill_conversion import (
     GridFillConversion,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_held_entry import (
+    GridHeldEntry,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_ladder_placer import (
     GridLadderPlacer,
 )
@@ -163,6 +166,8 @@ class GridFactParts:
     protection: IExposureProtection | None = None
     #: The recovery run of a bot waiting in AWAITING_RECOVERY (`EPIC-042C`).
     halt_recovery: GridHaltRecovery | None = None
+    #: The entry order the bot may hold on the exchange (`EPIC-049D`): the stream prompts it.
+    held_entry: GridHeldEntry | None = None
 
 
 class GridFacts(IBotFacts):
@@ -187,9 +192,20 @@ class GridFacts(IBotFacts):
         # on the stream's thread, before any watch of the venue can look at it (`BOT-184`).
         self._context.gateway.account_reads.account_changed()
         self._post(f"fill of {fill.client_order_id}", lambda: self._apply_fill(fill))
+        self._prompt_held_entry(fill.client_order_id)
 
     def on_end(self, end: BotOrderEnd) -> None:
         self._post(f"end of {end.client_order_id}", lambda: self._apply_end(end))
+        self._prompt_held_entry(end.client_order_id)
+
+    def _prompt_held_entry(self, client_order_id: str) -> None:
+        """The stream mentioned an order: if it is the held entry's the keeper asks the exchange."""
+        held = self._parts.held_entry
+        if held is not None:
+            self._post(
+                f"held entry prompt of {client_order_id}",
+                lambda: held.on_order_mentioned(client_order_id),
+            )
 
     def on_funding(self, charge: BotFundingCharge) -> None:
         self._post("funding", lambda: self._apply_funding(charge))

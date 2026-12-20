@@ -33,6 +33,9 @@ import logging
 from collections.abc import Callable
 from decimal import Decimal
 
+from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_held_entry import (
+    GridHeldEntry,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_housekeeping import (
     GridHousekeeping,
     refusal_text,
@@ -110,12 +113,16 @@ class GridRangeEntry:
         status: SymbolStatusGate,
         housekeeping: GridHousekeeping,
         lay: Callable[[GridPlan], None],
+        held: GridHeldEntry,
     ) -> None:
-        """@param lay Runs the start sequence for a plan (`GridStartSequence.run`)."""
+        """@param lay Runs the start sequence for a plan (`GridStartSequence.run`).
+        @param held The entry order the bot may hold on the exchange while it waits (`EPIC-049D`):
+        inert for a bot whose kind declares none."""
         self._context = context
         self._status = status
         self._housekeeping = housekeeping
         self._lay = lay
+        self._held = held
         #: The monotonic moment before which no new attempt is made.
         self._not_before: float | None = None
         self._deferred_for: str | None = None
@@ -136,12 +143,22 @@ class GridRangeEntry:
             "enter it" if gate is EntryGate.OUTSIDE_RANGE else "reach it",
         )
         self._context.state.transition(BotLifecycleEvent.PRICE_OUTSIDE_RANGE)
+        self._held.arm(price)
         return True
+
+    def on_beat(self) -> None:
+        """The price watch's beat: the held entry order, if any, is read when it is due."""
+        self._held.on_beat()
 
     def on_price(self, price: Decimal) -> None:
         """A price the exits are judged on arrived. Does nothing outside AWAITING_RANGE."""
         state = self._context.state
         if state.state is not _S.AWAITING_RANGE:
+            self._forget()
+            return
+        if self._held.blocks_the_sampled_gate:
+            # H1 (decision D8): an order held on the exchange owns the entry; a second one at
+            # market would race it.
             self._forget()
             return
         if entry_gate(self._context.params, price) is not EntryGate.OPEN:

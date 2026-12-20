@@ -55,6 +55,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_entry_readiness impo
     IEntryReadiness,
     NoEntryReadiness,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_held_entry_source import (
+    IHeldEntrySource,
+    NoHeldEntrySource,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_user_stream_status import (
     IUserStreamStatus,
 )
@@ -285,6 +289,7 @@ def grid_world(
     user_streams: IUserStreamStatus | None = None,
     venue: TradingVenue = VENUE,
     entry_readiness: IEntryReadiness | None = None,
+    held_entry: IHeldEntrySource | None = None,
 ) -> GridWorld:
     book = SimulatedBook()
     activity = SimulatedActivity(book)
@@ -340,6 +345,7 @@ def grid_world(
             exposures=exposures or spot_only_exposures(),
             user_streams=user_streams or FakeUserStreamStatus(connected=True),
             entry_readiness=entry_readiness or NoEntryReadiness(),
+            held_entry=held_entry or NoHeldEntrySource(),
         )
     )
     executor = factory.create(bot)

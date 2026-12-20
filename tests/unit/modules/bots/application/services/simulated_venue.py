@@ -125,7 +125,10 @@ class SimulatedSubmission(IOrderSubmission):
             if gate is not None:
                 return ExecuteOrderResult(gate, None, (), None)
         order = Order(
-            client_order_id=generate_client_order_id(request.client_order_tag),
+            # An order sent under an id the caller saved first keeps it, as trading does
+            # (`OrderRequest.client_order_id`); otherwise one is generated.
+            client_order_id=request.client_order_id
+            or generate_client_order_id(request.client_order_tag),
             symbol=request.symbol,
             side=request.side,
             order_type=request.order_type,

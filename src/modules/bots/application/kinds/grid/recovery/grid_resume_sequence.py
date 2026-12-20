@@ -26,6 +26,9 @@ import logging
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_held_entry import (
+    GridHeldEntry,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_housekeeping import (
     GridHousekeeping,
     refusal_text,
@@ -135,6 +138,9 @@ class ResumeParts:
     storage: GridStorageWatch
     #: What the bot holds, read from the registration in the venue profile's terms.
     exposure: IExposureCheck
+    #: The entry order the bot may hold while it waits (`EPIC-049D`): a flat Resume that waits arms
+    #: it exactly as a Start does. `None` in a world built without one.
+    held: GridHeldEntry | None = None
 
 
 class GridResumeSequence:
@@ -146,6 +152,7 @@ class GridResumeSequence:
         self._status = parts.status
         self._storage = parts.storage
         self._exposure = parts.exposure
+        self._held = parts.held
         self._housekeeping = GridHousekeeping(context)
         #: The detail before the resume's unplaced-base sentence, and with it.
         self._noted: tuple[str, str] | None = None
@@ -260,6 +267,8 @@ class GridResumeSequence:
         )
         state.transition(event)
         state.transition(BotLifecycleEvent.PRICE_OUTSIDE_RANGE)
+        if self._held is not None:
+            self._held.arm(price)
         return None
 
     def _proposal_for(

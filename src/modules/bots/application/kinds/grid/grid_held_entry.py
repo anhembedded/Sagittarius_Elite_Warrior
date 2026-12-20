@@ -1,0 +1,202 @@
+"""`EPIC-049D` — a Grid's held entry order: the collaborators and the host of the keeper.
+
+The Grid waits for its range and trigger on the sampled gate (`GridRangeEntry`). Where its kind
+declares an entry order it can hold (`IHeldEntrySource`), this arms it when the bot starts to wait,
+keeps the sampled gate off while the order owns the entry (decision D8, H1), reads the order on the
+price watch's beat and when the stream mentions it, and tells the owner what happened. With the
+default source it does nothing at all: no keeper is built, no order is read or sent.
+
+**Delivered dark** (`EPIC-049D`): no production source returns an intent, so a running bot is
+unchanged. The Grid's opt-in is `EPIC-049E`'s last pull request.
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import replace
+from datetime import datetime
+from decimal import Decimal
+
+from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_housekeeping import (
+    GridHousekeeping,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_run_context import (
+    GridRunContext,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.entry.gateway_held_entry_exchange import (
+    GatewayHeldEntryExchange,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.entry.held_entry_arming import (
+    ArmFacts,
+    judge_arm,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.entry.held_entry_keeper import (
+    HeldEntryKeeper,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.venue.symbol_status_gate import (
+    SymbolStatusGate,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.events.bot_held_entry_event import (
+    BotHeldEntryEvent,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.held_entry_record import (
+    HeldEntryRecord,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_fresh_price_reader import (
+    FreshPriceUnavailableError,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_held_entry_host import (
+    HeldEntryNotice,
+    IHeldEntryHost,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.domain.bot_lifecycle_fsm_matrix import (
+    BotLifecycleState,
+)
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.client_order_id import (
+    generate_client_order_id,
+)
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.exchange_rate_limited_error import (
+    ExchangeRateLimitedError,
+)
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.owner_budget_registration import (
+    BUDGET_QUOTE_ASSET,
+)
+
+logger = logging.getLogger("App.Bots.HeldEntry")
+
+
+class GridHeldEntryHost(IHeldEntryHost):
+    """The Grid's side of the keeper: its clock, its ids, its saved runtime, its events."""
+
+    def __init__(
+        self,
+        context: GridRunContext,
+        status: SymbolStatusGate,
+        housekeeping: GridHousekeeping,
+    ) -> None:
+        self._context = context
+        self._status = status
+        self._housekeeping = housekeeping
+
+    def now(self) -> datetime:
+        return self._context.state.now()
+
+    def new_client_order_id(self) -> str:
+        return str(generate_client_order_id(self._context.state.bot_id))
+
+    def replacement_allowed(self) -> bool:
+        """Decision D10: the price is still on the worse side (fresh book), the symbol trades and
+        the budget registers. Anything that cannot be read says no, never yes."""
+        context = self._context
+        intent_price = context.state.runtime.held_entry
+        if intent_price is None:
+            return False
+        try:
+            price = context.reference_price.fresh()
+        except (FreshPriceUnavailableError, ExchangeRateLimitedError):
+            return False
+        if price <= intent_price.price or not self._status.read().trades:
+            return False
+        try:
+            return self._housekeeping.register().registered
+        except ExchangeRateLimitedError:
+            return False
+
+    def load_record(self) -> HeldEntryRecord | None:
+        return self._context.state.runtime.held_entry
+
+    def save_record(self, record: HeldEntryRecord | None) -> None:
+        state = self._context.state
+        state.update(replace(state.runtime, held_entry=record))
+
+    def tell(self, notice: HeldEntryNotice) -> None:
+        context = self._context
+        logger.info(
+            "Bot %s: held entry, %s %s [held-entry-notice]",
+            context.state.bot_id,
+            notice.kind.value,
+            notice.detail,
+        )
+        context.events.publish(
+            BotHeldEntryEvent(context.state.bot_id, notice.kind.value, notice.detail)
+        )
+
+
+class GridHeldEntry:
+    """Arms, keeps and checks one Grid's held entry order; inert unless its kind declares one."""
+
+    def __init__(
+        self,
+        context: GridRunContext,
+        status: SymbolStatusGate,
+    ) -> None:
+        self._context = context
+        self._status = status
+        self._housekeeping = GridHousekeeping(context)
+        self._keeper: HeldEntryKeeper | None = None
+
+    @property
+    def blocks_the_sampled_gate(self) -> bool:
+        """H1: a record that owns the entry keeps the sampled gate off. A bot stored without one
+        is a sampled bot and never blocked (decision D15)."""
+        return self._context.state.runtime.held_entry is not None and (
+            self._keeper_built().blocks_the_sampled_gate
+        )
+
+    def arm(self, price: Decimal) -> None:
+        """The bot has just started to wait (`PRICE_OUTSIDE_RANGE`): hold its entry as an order
+        when its kind declares one and the facts allow it; else the sampled gate stands."""
+        context = self._context
+        intent = context.held_entry_source.intent_at(price)
+        if (
+            intent is None
+            or context.state.state is not BotLifecycleState.AWAITING_RANGE
+        ):
+            return
+        facts = self._facts()
+        if facts is None:
+            return
+        judged = judge_arm(intent, facts)
+        if not judged.arm:
+            logger.info(
+                "Bot %s: no entry order is held, the sampled gate waits: %s [held-entry-not-armed]",
+                context.state.bot_id,
+                judged.reason,
+            )
+            return
+        self._keeper_built().arm(intent)
+
+    def on_beat(self) -> None:
+        """The price watch's beat (5 s): the keeper reads the order when it is due."""
+        if self._context.state.runtime.held_entry is not None:
+            self._keeper_built().on_beat()
+
+    def on_order_mentioned(self, client_order_id: str) -> None:
+        """The user stream mentioned one of the bot's orders: if it is the entry's, ask the exchange
+        (the stream prompts, the status read decides, decision D9)."""
+        record = self._context.state.runtime.held_entry
+        if record is not None and client_order_id in record.episode_ids:
+            self._keeper_built().on_prompt()
+
+    def _facts(self) -> ArmFacts | None:
+        context = self._context
+        try:
+            price = context.reference_price.fresh()
+            registers = self._housekeeping.register().registered
+        except (FreshPriceUnavailableError, ExchangeRateLimitedError):
+            return None
+        return ArmFacts(
+            price=price,
+            price_band=context.terms.price_band,
+            free_quote=context.gateway.account_reads.free_holding(BUDGET_QUOTE_ASSET),
+            trading_on=self._status.read().trades,
+            budget_registers=registers,
+        )
+
+    def _keeper_built(self) -> HeldEntryKeeper:
+        if self._keeper is None:
+            self._keeper = HeldEntryKeeper(
+                GatewayHeldEntryExchange(self._context.gateway),
+                GridHeldEntryHost(self._context, self._status, self._housekeeping),
+            )
+        return self._keeper

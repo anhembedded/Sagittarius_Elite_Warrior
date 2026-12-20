@@ -269,6 +269,7 @@ class GridPriceReaction:
         )
 
     def check_age(self) -> None:
+        self._entry.on_beat()
         state = self._context.state
         age = self._context.price_age
         if not state.exposure_watched:
