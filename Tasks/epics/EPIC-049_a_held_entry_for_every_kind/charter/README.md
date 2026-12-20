@@ -5,7 +5,7 @@
 | Document type | Charter (Clarify): why, what, scope, constraints, acceptance; no solution is chosen here (the decision record compares them) |
 | Epic | EPIC-049 — a bot whose trigger is a limit holds its entry as an order on the exchange |
 | Version | 0.1 (Draft) |
-| Status | The direction is the owner's (2026-12-20); the scope waits for the owner's confirmation (O5) |
+| Status | The direction is the owner's (2026-12-20); the owner confirmed only the probe and the seam (O5 = B); the slices that place orders wait for O5b, asked after the probe's verdicts |
 | Origin | The owner's words, quoted in the [README](../README.md) and the decision record §2 |
 | Next step | De-risk (the probe), then the owner's answers to O1–O6 |
 

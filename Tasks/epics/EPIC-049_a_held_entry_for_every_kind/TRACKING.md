@@ -18,7 +18,7 @@ gantt
 
     section Phase 0 - design
     049A design and decision record       :active,  a1, 2026-12-20, 1d
-    Owner confirms scope and answers O1b, O5-O7 :crit,    g0, after a1, 3d
+    Owner confirms probe and seam (O5 = B) and answers O1b, O7 :crit,    g0, after a1, 3d
     Phase 0 exit check                    :milestone, m0, after g0, 0d
 
     section Phase 1 - the probe
@@ -67,6 +67,6 @@ gantt
 
 | Blocker / Dependency | Impacted Tasks | Resolution / Owner | Status |
 | :--- | :--- | :--- | :--- |
-| Owner confirms scope in their own words (O5) | 049C–049H | Owner | 🟡 Open |
-| O1b the price returns into the range; O6 a bot that cannot verify its order; O7 held ladder (O1, O2, O3 answered 2026-12-20) | 049E; 049D; later slice | Owner | 🟡 Open |
+| Owner confirms the Spot slice that places orders (O5b, asked after the probe's verdicts) | 049D–049H | Owner | 🟡 Open |
+| O6 a bot that cannot verify its order (O1b, O5 = B, O7 answered 2026-12-20); O5b after the probe: may the Spot slice that places orders be built | 049D; 049D–049H | Owner | 🟡 Open |
 | Testnet keys (the owner will create them, O4 answered 2026-12-20) | 049B and every slice that proves a fill | Owner creates and enrols the keys, then tells the author session | 🟡 Open |

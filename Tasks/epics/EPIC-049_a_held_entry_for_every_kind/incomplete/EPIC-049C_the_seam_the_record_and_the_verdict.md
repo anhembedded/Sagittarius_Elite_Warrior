@@ -3,13 +3,13 @@
 **Status:** 🔵 Backlog
 **Task type:** Execution
 **Reasoning demand:** Medium — locked design, a state machine and a pure table
-**Readiness:** Draft — O3 is answered (D20: a cancel the bot did not ask for is never replaced); waits on the owner's scope confirmation (O5)
+**Readiness:** Draft — the owner confirmed the scope (O5 = B) and O3 is answered (D20); the Planner still has to complete the plan and the verification matrix to the Definition of Ready before it is `Ready`
 **Source:** the owner, 2026-12-20: *"bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại"* — "a bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again"
 **Risk:** 🟡 — no order is placed yet
 **Complexity:** M
 **Epic (optional):** [EPIC-049](../README.md)
 **SPEC (optional):** [`SPEC-014`](../../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md)
-**Depends on:** 049A accepted; O5
+**Depends on:** 049A accepted
 
 ---
 

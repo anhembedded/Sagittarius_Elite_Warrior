@@ -3,13 +3,13 @@
 **Status:** 🔵 Backlog
 **Task type:** Execution
 **Reasoning demand:** High — the fill path, the unprotected window, the restart races
-**Readiness:** Draft — O1 and O2 are answered (D18, D19); waits on O1b (the price returns into the range; `on_range_exit = close`), O5 and 049D
+**Readiness:** Draft — O1 and O2 are answered (D18, D19); O1b is answered (A: the ladder when the price returns, `close` waits for that return); waits on 049D and on the owner's O5b (the Spot slice that places orders may be built, asked after the probe)
 **Source:** the owner, 2026-12-20: *"bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại"* — "a bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again"
 **Risk:** 🔴 — opens positions and closes them
 **Complexity:** L
 **Epic (optional):** [EPIC-049](../README.md)
 **SPEC (optional):** [`SPEC-014`](../../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md)
-**Depends on:** 049D; O1b, O5
+**Depends on:** 049D; O5b
 
 ---
 
@@ -39,7 +39,7 @@ D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop fir
 ### 1.4 Scope
 - **In scope:** the held-opening variant, the partial-fill behaviour of D19 and the below-range holding of D18, the reconcile and stop branches, their tests
 - **Out of scope:** Futures shapes, the replay, the words
-- **Invariants to preserve:** D18 and D19 as the owner decided them (a position below the range is left alone, only a stop loss acts; the order is removed only when completely filled; no timer, no fraction) and O1b written into this contract before it is `Ready`; `may_hold_exposure` is true for a waiting bot whose record has executed quantity, and `_holds_something` does not refuse the held entry's own fill; a fill is booked once by trade id; `STOPPED` only when the entry's status is terminal
+- **Invariants to preserve:** D18 and D19 as the owner decided them (a position below the range is left alone, only a stop loss acts; the order is removed only when completely filled; no timer, no fraction) and O1b = A (the ladder when the price returns into the range through the held-opening start; `on_range_exit = close` ignored until the price has been inside the range once) as the owner decided them; `may_hold_exposure` is true for a waiting bot whose record has executed quantity, and `_holds_something` does not refuse the held entry's own fill; a fill is booked once by trade id; `STOPPED` only when the entry's status is terminal
 
 ## 2. Evaluation criteria (CR-n)
 | ID | Criterion | Target and measurement | Addresses |
@@ -75,7 +75,7 @@ D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop fir
 
 ### 4.3 Conditional handling and stop conditions
 - **Pre-authorised fallbacks:** None: any deviation is a stop condition
-- **Stop conditions:** O1b is unanswered (this task stays Draft).
+- **Stop conditions:** O5b is unanswered (this task stays Draft).
 
 ## 5. Changes, per file
 | File | Change |

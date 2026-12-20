@@ -3,7 +3,7 @@
 **Status:** 🔵 Backlog
 **Task type:** Research
 **Reasoning demand:** Medium — measured facts on a live exchange; the owner runs them
-**Readiness:** Draft — waits on the owner enrolling the Spot-testnet and Futures-testnet keys (O4 answered: the owner will create them) and on the owner's scope confirmation (O5)
+**Readiness:** Draft — waits on the owner enrolling the Spot-testnet and Futures-testnet keys (O4 answered: the owner will create them) (the owner confirmed the probe, O5 = B)
 **Source:** the owner, 2026-12-20: *"bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại"* — "a bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again"
 **Risk:** 🟡 — placing orders (testnet, or minimum notional on mainnet)
 **Complexity:** M — ten small experiments

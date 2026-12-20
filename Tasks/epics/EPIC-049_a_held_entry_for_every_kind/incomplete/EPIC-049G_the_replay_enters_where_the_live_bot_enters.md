@@ -3,7 +3,7 @@
 **Status:** 🔵 Backlog
 **Task type:** Execution
 **Reasoning demand:** Medium — one rule, one parity test
-**Readiness:** Draft — waits on 049C and the owner's scope confirmation (O5)
+**Readiness:** Draft — waits on 049C and the owner's O5b (after the probe: the Spot slice that places orders may be built)
 **Source:** the owner, 2026-12-20: *"bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại"* — "a bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again"
 **Risk:** 🟡 — the backtest's numbers change for held-entry plans
 **Complexity:** M
