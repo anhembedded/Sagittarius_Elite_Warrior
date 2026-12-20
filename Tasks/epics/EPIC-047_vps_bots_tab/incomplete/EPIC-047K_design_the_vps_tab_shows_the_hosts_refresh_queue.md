@@ -20,7 +20,7 @@ In the VPS tab the owner created a Draft bot (`MAIN_NET_ETH`, `uc6bf3`, Futures 
 ### 1.2 Problems (PRB-n)
 | ID | Problem | Root cause or failure mode |
 | :--- | :--- | :--- |
-| PRB-1 | The host refuses an ask for a bot it has just created | `FactsRefresher.request` judges against `State.known`, refreshed only at the worker's next step (record §1, M1; [BUG-282](../../../bug_report/incomplete/BUG-282_the_host_refuses_refresh_facts_for_a_bot_it_has_just_created_as_an_unknown_bot.md)) |
+| PRB-1 | The host refuses an ask for a bot it has just created | `FactsRefresher.request` judges against `State.known`, refreshed only at the worker's next step (record §1, M1; [BUG-282](../../../bug_report/completed/BUG-282_the_host_refuses_refresh_facts_for_a_bot_it_has_just_created_as_an_unknown_bot.md)) |
 | PRB-2 | A new bot takes about two minutes to Connect | the asked round reads CANDLES and FILLS before the symbol rules, each followed by a pace hold (record §1, M2) |
 | PRB-3 | The owner cannot see what the host is reading or why it waits | the queue lives only in the worker's memory; `RefreshReport` is a log filter |
 

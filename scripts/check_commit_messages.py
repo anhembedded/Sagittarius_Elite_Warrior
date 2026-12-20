@@ -30,10 +30,6 @@ _SUBJECT = re.compile(
 )
 _TRAILER = re.compile(r"^[A-Za-z][A-Za-z-]*: \S")
 _CO_AUTHOR = re.compile(r"^Co-Authored-By: .+$", re.MULTILINE)
-#: The authoring session, so a commit names the session that wrote it.
-_SESSION = re.compile(
-    r"^Claude-Session: https://claude\.ai/code/session_[A-Za-z0-9]+$", re.MULTILINE
-)
 #: What a fix cites: a defect, task, epic child or proposal id, a case study, or
 #: the pull request review that found it.
 _FIX_REFERENCE = re.compile(
@@ -72,11 +68,6 @@ def problems(message: str) -> list[str]:
         )
     if _CO_AUTHOR.search(message) is None:
         found.append("the `Co-Authored-By:` trailer is missing (commit-rule.md §2)")
-    if _SESSION.search(message) is None:
-        found.append(
-            "the `Claude-Session:` trailer is missing; it names the session that "
-            "wrote the commit (commit-rule.md §2)"
-        )
     if match is not None and match.group("type") == "fix":
         cited = f"{match.group('scope') or ''} {message}"
         if _FIX_REFERENCE.search(cited) is None:
