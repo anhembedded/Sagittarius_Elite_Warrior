@@ -26,6 +26,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.list_bots im
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_command_result import (
     BotCommandResult,
+    BotRefusal,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_snapshot import (
     BotSnapshot,
@@ -289,12 +290,30 @@ class BotsPresenter(CommandPresenter):
         bot = self._model.selected
         if bot is None or self._busy():
             return
+        action = BotAction(value)
         self._selected.read_editor()
-        command = command_for(
-            BotAction(value), bot, self._dialogs, self._selected.edited
-        )
+        if (
+            action is BotAction.START
+            and self._model.start_with_edits_unavailable
+            and self._selected.edited is not None
+        ):
+            # Refuse before `command_for` asks the real-money question (`BUG-284`).
+            label = f"{value} {bot.name}"
+            reason = self._model.start_with_edits_unavailable
+            self._model.set_status(f"{label}: not done.", True)
+            self._failures.command_refused(
+                label,
+                BotCommandResult.refused(
+                    BotRefusal.PARAMETERS_REFUSED, reason, bot.bot_id
+                ),
+                "",
+            )
+            logger.info("Bots screen: %s %s", label, "refused")
+            self._refresh_detail()
+            return
+        command = command_for(action, bot, self._dialogs, self._selected.edited)
         if command is not None:
-            self._begin(PendingAction(f"{value} {bot.name}", BotAction(value)), command)
+            self._begin(PendingAction(f"{value} {bot.name}", action), command)
 
     def bind_commands(self, binder: ICommandBinder) -> None:
         binder = self._binder_of(binder)
