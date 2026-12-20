@@ -40,24 +40,24 @@ Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047
 - [x] 1. A Host reads panel lists the venues' budget, the ordered jobs with their ready time and the host's reason, and the bots' last reads.
 - [x] 2. With the link down, no queue published, or a stale file, it says so and shows the data's age, never an empty table.
 - [x] 3. The tab opens no connection to the exchange with it open.
-- [ ] 4. Usable at 1024×700 and keyboard reachable. (Reachable by keyboard through View → Host reads, access key R; the 1024×700 conformance run is red in this environment on the Backtest mode's size before and after this change, so the panel's own fit at 1024×700 is not proven here.)
+- [ ] 4. Usable at 1024×700 and keyboard reachable. (Reachable by keyboard through View → Host reads, access key R; the conformance suite is green in CI on this head (it fails only in the author's container, on the Backtest mode's size, before and after), but it judges modes, not this dialog, so the panel's own look at 1024×700, 1366×768 and 1920×1080 has not been captured.)
 
 ## 3a. Reuse
-`HeadlineStrip`, `StateBadge`, `SpecTable`, `RowTableModel`, `NoticeBar`, `empty_page`, `paint_label_tone`, `UiThreadRelay`: used (catalog rows checked).
+Catalog rows checked, per symbol: `NoticeBar`: used (the status line). `RowTableModel`: used (three subclasses, one per table) with `configure_item_view`. `plain_label`, `APP_VALUE_FORMATTER`/`write_value`: used. `SpecTable`: not used, the panel configures plain `QTableView`s from column specs like the Bots tab's tables. `HeadlineStrip`, `StateBadge`, `paint_label_tone`: not used, the budget is a table column, not a strip. `empty_page`: not used, an empty queue shows empty tables under the notice. `UiThreadRelay`: not used, nothing leaves the UI thread (the world is read by value).
 
 ## 4. Approach
 
 ### 4.1 Selected solution
-- **Solution:** as the decision record's D-number for this task; not locked until the owner answers.
+- **Solution:** the decision record's D4 (the view; the Connect banner's sentence is not built).
 - **Rationale:** the record §3.1.
-- **Authority:** Pending (the owner).
+- **Authority:** the owner, 2026-12-20: *"làm theo đề xuất của bạn đi"*, accepting the recommendation of O2.
 
 ### 4.2 Plan
 | Step | Target (path and symbol) | Action | Expected result |
 | :--- | :--- | :--- | :--- |
 | 1 | `HostWorld` | add `refresh_queue` with a default | existing call sites unchanged |
 | 2 | the remote query | answer it from the bridge | a typed value |
-| 3 | the panel | `HeadlineStrip`, two `SpecTable`s, `NoticeBar` | opens from the host line and View |
+| 3 | the panel | planned: `HeadlineStrip`, two `SpecTable`s, `NoticeBar`; built: `NoticeBar` and three `QTableView`s over `RowTableModel` (§3a) | planned: opens from the host line and View; built: opens from View → Host reads only |
 | 4 | `preview.py` | a fixture | preview builds |
 
 ### 4.3 Conditional handling and stop conditions
@@ -73,10 +73,10 @@ Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047
 ## 6. Verification
 | AC | Check | Tier | Expected result | Evidence | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `pytest tests/unit/modules/bots/ui -q` | unit | pass | `test_host_reads_panel.py` (#798), `test_the_vps_tab_opens_the_host_reads_panel.py` (the closing PR: the command opens the panel, mutation-checked red without its binding) | Pass |
+| 1 | `pytest tests/unit/modules/bots/ui -q` | unit | pass | `test_host_reads_panel.py` (#798), `test_the_vps_tab_opens_the_host_reads_panel.py` and `test_host_reads_opener.py` (the closing PR: the command opens the panel; the open panel redraws from the picture each second; each mutation-checked red without its binding or its timer) | Pass |
 | 2 | the stale and missing cases | unit | words shown | `test_host_reads_panel.py` | Pass |
 | 3 | the two no-Binance guards | unit | green | `tests/unit/shell/vps_link` and `tests/unit/architecture` green on the closing PR | Pass |
-| 4 | `test_workbench_conformance.py` | unit | pass | the VPS mode's menu passes; `backtest@1024x700/fits_the_window` fails here before and after (font metrics of this container) | Not proven |
+| 4 | `test_workbench_conformance.py` | unit | pass | green in CI on this head (`ci-local.ps1 -Full`); it does not size this dialog | Not proven for the panel itself |
 
 - **Review:** a reviewer session for the code PR (`ONBOARDING.md` §7).
 

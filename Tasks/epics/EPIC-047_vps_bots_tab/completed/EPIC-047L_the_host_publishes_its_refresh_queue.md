@@ -39,7 +39,7 @@ Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047
 ## 3. Acceptance criteria
 - [x] 1. `state/refresh-queue.json` is written atomically, owner-only, with the epic's header, when the queue changes and at the heartbeat.
 - [x] 2. The first listed job is the job the next step takes (one ordering function).
-- [x] 3. The file is bounded and carries only fixed phrases.
+- [x] 3. The file is bounded and carries only fixed phrases. (Bounds and UTC proven; `waits_because` is asserted present, not drawn from a closed set by a test.)
 - [ ] 4. Zero added exchange requests. (Not proven by a composed-host integration test: the code path builds the view from the worker's own lists and calls nothing; `test_the_queue_file_matches_the_reads.py` was not written.)
 
 ## 3a. Reuse
@@ -48,9 +48,9 @@ Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047
 ## 4. Approach
 
 ### 4.1 Selected solution
-- **Solution:** as the decision record's D-number for this task; not locked until the owner answers.
+- **Solution:** the decision record's D3 and D5 (option B).
 - **Rationale:** the record §3.1.
-- **Authority:** Pending (the owner).
+- **Authority:** the owner, 2026-12-20: *"làm theo đề xuất của bạn đi"*, accepting the recommendations of O2 and O5.
 
 ### 4.2 Plan
 | Step | Target (path and symbol) | Action | Expected result |
@@ -76,8 +76,8 @@ Cited from the decision record §3 and the Design task's CR-1 to CR-5 ([EPIC-047
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | `pytest tests/unit/modules/operations -q` | unit | pass | `test_refresh_queue_document.py`, `test_root_refresh_queue_document.py` (#797) | Pass |
 | 2 | `pytest …/test_the_queue_view_is_the_order_the_worker_takes.py -q` | unit | pass | #797 | Pass |
-| 3 | `…/test_the_queue_view_is_bounded_and_fixed_words.py` | unit | pass | Not done | Not done |
-| 4 | `…/test_the_queue_file_matches_the_reads.py` | integration | zero added requests | Not done | Not done |
+| 3 | `tests/unit/modules/operations/vps_feed/test_the_queue_view_is_bounded_and_fixed_words.py` | unit | pass | #797; it proves at most 50 jobs and 100 bots with the counts of the rest, every job's `waits_because` non-empty, every `ready_at` in UTC and each venue's `held_because` in the closed set; it does **not** assert the full set of phrases of a job's `waits_because` (only that one is present) | Pass for the bounds and UTC; fixed phrases only partly proven |
+| 4 | `…/test_the_queue_file_matches_the_reads.py` | integration | zero added requests | the test was never written | Not done |
 
 - **Review:** a reviewer session for the code PR (`ONBOARDING.md` §7).
 
