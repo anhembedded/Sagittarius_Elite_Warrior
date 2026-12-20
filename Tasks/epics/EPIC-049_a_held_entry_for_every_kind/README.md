@@ -1,10 +1,10 @@
 # EPIC-049 — A bot whose trigger is a limit holds its entry as an order on the exchange
 
-- **Status:** 🔵 Planned — the design (049A) is in review; nothing is built and nothing is `Ready`; the owner confirmed only the probe (049B) and the seam (049C) (O5 = B), and every order-placing slice waits for O5b, asked after the probe
+- **Status:** 🔵 Planned — the design (049A) and the probe (049B, 2026-12-20) are written and in review; nothing is built and no build task is `Ready`; the owner confirmed only the probe (049B) and the seam (049C) (O5 = B), and every order-placing slice waits for O5b, asked after the probe
 - **Repositories:** Elite
 - **Origin:** the owner, 2026-12-20, in chat with the coordinating session: *"ko. cân nhắc lại lại chổ đó cho tui, cái này là sepc chung cho tất cả loại bot. bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại."* Translated: "No. Reconsider that for me; this is a spec common to every kind of bot. A bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again." It reverses the owner's decline of 2026-10-28 ([BUG-276](../../bug_report/completed/BUG-276_a_waiting_grid_with_a_trigger_price_never_sees_a_wick_that_touched_the_trigger.md)).
 - **North star:** [`Docs/SPEC/SPEC-014_run_a_grid_bot.md`](../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md) and [`Docs/MODULES/bots/`](../../../Docs/MODULES/bots/README.md); both change in 049H.
-- **Phases:** Charter: written ([`charter/README.md`](charter/README.md)): real money and several candidate solutions · Discover: skipped — the area is drawn in `Docs/MODULES/bots/` and read in `EPIC-044`, `EPIC-046` and `EPIC-039L`; the decision record's §1 holds the facts read at `b87f2b3` · De-risk: written ([`derisk/README.md`](derisk/README.md)): ten rows on the exchange, none run (the owner has no testnet keys).
+- **Phases:** Charter: written ([`charter/README.md`](charter/README.md)): real money and several candidate solutions · Discover: skipped — the area is drawn in `Docs/MODULES/bots/` and read in `EPIC-044`, `EPIC-046` and `EPIC-039L`; the decision record's §1 holds the facts read at `b87f2b3` · De-risk: ran 2026-12-20 ([`derisk/README.md`](derisk/README.md)): ten rows on the testnets, all with a verdict, none overturns the decision record (its §1a).
 - **Tracking:** [`TRACKING.md`](TRACKING.md)
 - **Decisions:** [`DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md`](decisions/DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md) — the owner's three direction points (🟢), the port, the order per venue, the check, the fill, the fallback, the restart and stop paths, options with scores, O1–O6.
 - **Teaching:** [`Docs/LEARNING/008`](../../../Docs/LEARNING/008_an_entry_order_the_exchange_holds_and_the_bot_keeps_checking.md).
@@ -36,7 +36,7 @@
 | Id | Task | Repo | Depends on | Risk | Status |
 | :--- | :--- | :--- | :--- | :-: | :--- |
 | [EPIC-049A](incomplete/EPIC-049A_the_design_of_a_held_entry.md) | The design: decision record, options, owner questions, task contracts | Elite | None | 🟢 | In progress (pull request open) |
-| [EPIC-049B](incomplete/EPIC-049B_the_probe_on_the_exchange.md) | The probe: ten rows on the exchange, run by the owner, verdicts recorded | Elite | 049A accepted; O4 answered | 🟡 | Planned (Draft) |
+| [EPIC-049B](incomplete/EPIC-049B_the_probe_on_the_exchange.md) | The probe: ten rows on the testnets, verdicts recorded | Elite | 049A accepted; O4 answered | 🟡 | In progress (ran 2026-12-20; pull request open) |
 | [EPIC-049C](incomplete/EPIC-049C_the_seam_the_record_and_the_verdict.md) | The port, the record, its matrix and the verdict function, proved on the fake exchange | Elite | 049A accepted (O5 = B confirmed it) | 🟡 | Planned (Draft) |
 | [EPIC-049D](incomplete/EPIC-049D_a_spot_grid_holds_its_entry.md) | A Spot Grid arms, checks, replaces and cancels its held entry; the sampled gate is the fallback | Elite | 049B (its R2 verdict), 049C; O5b | 🔴 | Planned (Draft) |
 | [EPIC-049E](incomplete/EPIC-049E_the_fill_the_restart_and_the_stop.md) | The fill transition, the ladder over the holding, the partial-fill behaviour of D19, the restart, the Stop and the switch-off | Elite | 049D; O1, O2 | 🔴 | Planned (Draft) |
@@ -48,7 +48,7 @@
 | Phase | Required outcome | Evidence required to close |
 | :--- | :--- | :--- |
 | 0 — design | The owner has confirmed the probe and the seam (O5 = B, 2026-12-20) and answered O1b, O6 and O7; O5b (after the probe) remains | The answers recorded in the decision record. Not run |
-| 1 — the probe | R1–R10 each with a verdict | `derisk/R*.md`, run by the owner. Not run |
+| 1 — the probe | R1–R10 each with a verdict | `derisk/R*.md`, run 2026-12-20 on the testnets: all ten have a verdict, none overturns the record |
 | 2 — the Spot slice | A Spot Grid holds, checks and replaces its entry; fill to ladder; the sampled fallback | 049D and 049E's tests, both gate logs, the testnet rows R2, R4–R8 recorded |
 | 3 — Futures, replay, surfaces | Futures LONG and SHORT; parity; words and docs | 049F–049H's tests and frames |
 
@@ -59,4 +59,5 @@
 - Any Engine file, dependency, setting or new config key.
 
 ## Notes (newest first)
+- **2026-12-20** — Probe 049B ran R1–R10 on the Spot and Futures testnets; no order on a mainnet venue. No row of the decision record is overturned; D7's resend, D20's cancel tag, D6's price floor and F9's Spot weight are refined (decision §1a). Waits on the owner: O5b and the two readings (D19 Stop, D23 retry).
 - **2026-12-20** — Epic scaffolded with the decision record, the learning page `008` and eight task contracts, all Draft except 049A; the author session's design pull request, with one reviewer session.
