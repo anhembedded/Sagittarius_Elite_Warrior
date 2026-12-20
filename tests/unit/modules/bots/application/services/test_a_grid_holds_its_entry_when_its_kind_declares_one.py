@@ -58,9 +58,13 @@ class _TriggerSource(IHeldEntrySource):
 
 
 def _world(
-    source: IHeldEntrySource | None, state: BotLifecycleState = S.STARTING
+    source: IHeldEntrySource | None,
+    state: BotLifecycleState = S.STARTING,
+    config: dict[str, str] | None = None,
 ) -> GridWorld:
-    world = grid_world(state=state, last_price=D(135), config=CONFIG, held_entry=source)
+    world = grid_world(
+        state=state, last_price=D(135), config=config or CONFIG, held_entry=source
+    )
     world.snapshot.answer_with(
         ExchangeConnectionStatus(
             venue=TradingVenue.SPOT_TESTNET,

@@ -240,3 +240,18 @@ def test_only_a_waiting_bot_and_one_recovering_into_the_wait_may_not_hold_exposu
     assert may_hold_exposure(state, S.AWAITING_RANGE) is (
         state not in {S.AWAITING_RANGE, S.RECOVERING}
     )
+
+
+@pytest.mark.parametrize("state", list(S), ids=lambda state: state.value)
+def test_a_bot_with_no_fill_answers_exactly_as_before(state: S) -> None:
+    """`EPIC-049E`: the new argument defaults to "no fill held" and changes no caller."""
+    assert may_hold_exposure(state, None) == may_hold_exposure(
+        state, None, holds_fill=False
+    )
+
+
+def test_a_waiting_bot_that_holds_what_its_entry_bought_may_hold_exposure() -> None:
+    assert may_hold_exposure(S.AWAITING_RANGE) is False
+    assert may_hold_exposure(S.AWAITING_RANGE, holds_fill=True) is True
+    assert may_hold_exposure(S.RECOVERING, S.AWAITING_RANGE) is False
+    assert may_hold_exposure(S.RECOVERING, S.AWAITING_RANGE, holds_fill=True) is True

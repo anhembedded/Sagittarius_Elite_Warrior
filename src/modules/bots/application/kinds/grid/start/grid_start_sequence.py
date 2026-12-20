@@ -79,6 +79,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.domain.grid.grid_reactions impor
     accepted,
     placed,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.domain.grid.grid_resume_plan import (
+    resume_plan,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.grid.grid_resumed_runtime import (
     resumed_runtime,
 )
@@ -178,6 +181,19 @@ class GridStartSequence:
             "the ladder cannot be placed",
         )
         return False
+
+    def run_held_opening(self, price: Decimal) -> None:
+        """The start of a bot whose held entry order filled (`EPIC-049E`, decision D11): no market
+        opening, the position is already held. The ladder is the Resume's: SELLs sized to what the
+        run booked, BUYs to the capital that leaves. The bot is STARTING."""
+        context = self._context
+        runtime = context.state.runtime
+        held = OwnerInventory(runtime.inventory, runtime.cost)
+        sized = resume_plan(
+            context.params, context.terms, price, held, context.level_sizing
+        )
+        if self._ladder_is_placeable(sized):
+            self.place_ladder(sized, held)
 
     def place_ladder(self, plan: GridPlan, inventory: OwnerInventory) -> None:
         """Lay `plan`'s ladder without an opening buy (a confirmed resume, D13).

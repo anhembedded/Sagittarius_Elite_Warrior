@@ -219,6 +219,7 @@
 ["ss", "Bot ", ": the exchange's facts are unavailable: ", " [exchange-facts]"],
 ["ss", "Bot ", ": the exchange's position could not be read (", "); the last reading ages [liquidation-risk]"],
 ["ssss", "Bot ", ": the exit of ", " closed the position, ", " left; result ", " [exit-closed]"],
+["ssss", "Bot ", ": the held entry filled and the price ", " is inside the range; laying the ladder over ", " ", " [held-entry-ladder]"],
 ["sds", "Bot ", ": the history of the ", " opening slice(s) did not answer (", "); the stream will report their fills [opening-fills]"],
 ["s", "Bot ", ": the holding changed or could not be read while the resume cancelled the ladder; the bot is resumed as one that holds [range-wait]"],
 ["s", "Bot ", ": the interrupted start could not be cleaned"],

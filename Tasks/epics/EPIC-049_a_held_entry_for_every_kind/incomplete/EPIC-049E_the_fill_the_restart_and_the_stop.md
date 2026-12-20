@@ -1,6 +1,6 @@
 # EPIC-049E — A held entry's fill becomes a running ladder; a restart, a Stop and a switch-off leave no entry order behind (merged dark); the Spot Grid opts in by its own later pull request
 
-**Status:** 🔵 Backlog
+**Status:** 🟡 In progress (the fill path, pull request 1 of 3; then the restart and Stop, then the opt-in)
 **Task type:** Execution
 **Reasoning demand:** High — the fill path, the unprotected window, the restart races, the one switch that makes it real
 **Readiness:** Draft — becomes `Ready` when 049D is merged (its keeper and gateway are this task's inputs) and the independent reviewer has read this revised contract (review round 2); O1, O1b and O2 are answered (D18, D19); O5b is answered (2026-12-20, "Có, build Spot"); D19's Stop reading and D23's retry reading are still 🔵 (the owner has not confirmed them: this task builds D19's Stop as the author's reading and says so in its pull request)
@@ -146,3 +146,9 @@ Local note for the Windows PC: run with `--noconftest` (see 049C §6); CI runs t
 
 ## 7. Docs touched
 `Docs/MODULES/bots/state-machines.md` (regenerated), `06-runtime.md` (the sequences, the restart, the unprotected window), `07-deployment.md` (downgrade: stop held-entry bots first), `08-concepts.md`; SPEC-014's waiting and Start-check text stays for 049H.
+
+## Implementation notes
+- **Delivered in pull requests, each dark and reviewed:** (1) the fill path: the exposure rule, the booking, the held-opening start, partial and below-range behaviour (steps 1–6 of the plan, AC 1–4 and 8); (2) the restart reconcile, Stop and `switch_off` with the record, a fill booked into a halted bot, the `RESTING`/`None` row after a long absence (AC 3a, 5–7, 9); (3) the opt-in, after the testnet run (AC 10, 11).
+- **Reuse found while reading the code (decision D11).** Registering the held entry's ids as opening orders (`OffLadderOrders.add_opening`) makes the existing stream path (`GridOffLadderFills`) and the history path (`OpeningFillsBooking`) book its fill by trade id, so no new booking code was written; the stop in the wait already cancels every tagged order (the entry's rest) and sells the holding, so D19's Stop needs only the record's cleanup (pull request 2).
+- **`may_hold_exposure(…, holds_fill)` and its callers.** The domain function gains the argument; `_WATCHES_EXITS` names `AWAITING_RANGE` and lets `holds_in` decide; `_HALTED_BY_A_LIMIT` is unchanged on purpose (a rate limit leaves a waiting bot as it is: the next price brings the stop loss back); `PRICE_STALENESS_HALTS` stays a pure set of states, `exposure_watched` adds the waiting bot with a fill.
+- **No latch.** The contract's `range_entered_once` latch is not needed: the range-exit close is refused while the bot waits holding a fill, and a bot that has entered the range is `RUNNING`, where the close is as it always was. The field goes in pull request 2.

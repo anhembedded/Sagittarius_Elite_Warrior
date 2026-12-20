@@ -175,7 +175,7 @@ class GridExecutor(IBotExecutor):
         )
         self._status = SymbolStatusGate(context)
         self._storage = GridStorageWatch(context)
-        held = GridHeldEntry(context, self._status)
+        held = GridHeldEntry(context, self._status, self._start)
         self._resume = GridResumeSequence(
             context,
             ResumeParts(self._start, self._status, self._storage, exposure.check, held),
