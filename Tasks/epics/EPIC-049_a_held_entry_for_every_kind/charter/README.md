@@ -52,7 +52,7 @@ A bot with a limit-style trigger samples the price and can miss a wick (fact: BU
 | ID | Open decision | Candidates | Settled by |
 | :--- | :--- | :--- | :--- |
 | G1 | The position held below the range | hold with a sell-only ladder · halt · close | owner (O1) |
-| G2 | The partial-fill rule | 60 s and 50 % proposed | owner (O2) |
+| G2 | The partial-fill behaviour | settled by the owner 2026-12-20: remove the order only when completely filled (D19) | owner (answered) |
 | G3 | What a manual cancel means | never replace · replace boundedly · halt | owner (O3) |
 | G4 | Testnet or mainnet minimum size | see the decision O4 | owner |
 | G5 | A bot that cannot verify its order for long | keep the gate off and alert · cancel by id then re-arm · halt | owner (O6) |

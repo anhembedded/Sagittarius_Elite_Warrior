@@ -16,7 +16,7 @@
 ## 1. Context and problem
 
 ### 1.1 Context
-The Bots screen banner and badge, `bot list` and `bot show`, the alerts (placed, replaced, fell back, filled, partial rule applied, cannot be verified), SPEC-014 and the module docs of the decision's §8. Authority: [the decision record](../decisions/DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md).
+The Bots screen banner and badge, `bot list` and `bot show`, the alerts (placed, replaced, fell back, filled, partial fill held (D19), cannot be verified), SPEC-014 and the module docs of the decision's §8. Authority: [the decision record](../decisions/DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md).
 
 ### 1.2 Problems (PRB-n)
 | ID | Problem | Root cause or failure mode |

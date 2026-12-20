@@ -16,7 +16,7 @@
 ## 1. Context and problem
 
 ### 1.1 Context
-D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop first on Futures, `resume_plan` over the holding), the partial rule, the boot reconcile reading the record's order first, the Stop and the switch-off cancelling it. Authority: [the decision record](../decisions/DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md).
+D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop first on Futures, `resume_plan` over the holding), the partial-fill behaviour of D19 and the below-range holding of D18, the boot reconcile reading the record's order first, the Stop and the switch-off cancelling it. Authority: [the decision record](../decisions/DECISION_2026-12-20_an_entry_the_exchange_holds_for_every_kind.md).
 
 ### 1.2 Problems (PRB-n)
 | ID | Problem | Root cause or failure mode |
@@ -31,10 +31,13 @@ D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop fir
 | `src/modules/bots/domain/grid/grid_resume_plan.py` | → `resume_plan` | Authoritative | `b87f2b3` |
 | `src/modules/bots/application/kinds/grid/recovery/grid_reconciler.py` | → `GridReconciler.run` | Authoritative | `b87f2b3` |
 | `src/modules/bots/application/kinds/grid/stop/grid_stopper.py` | → `GridStopper.run` | Authoritative | `b87f2b3` |
+| `src/modules/bots/application/kinds/grid/watch/grid_range_entry.py` | → `GridRangeEntry._attempt`, `_holds_something` | Authoritative | `b87f2b3` |
+| `src/modules/bots/application/kinds/grid/watch/grid_price_reaction.py` | → `_WATCHES_EXITS`, `_exit_if_crossed` | Authoritative | `b87f2b3` |
+| `src/modules/bots/domain/bot_lifecycle_fsm_matrix.py` | → `may_hold_exposure`, `PRICE_STALENESS_HALTS` | Authoritative | `b87f2b3` |
 | `src/modules/trading/application/session/position_explainer.py` | → `PositionExplainer` (an unexplained position halts, `BUG-250`) | Authoritative | `b87f2b3` |
 
 ### 1.4 Scope
-- **In scope:** the held-opening variant, the partial rule, the reconcile and stop branches, their tests
+- **In scope:** the held-opening variant, the partial-fill behaviour of D19 and the below-range holding of D18, the reconcile and stop branches, their tests
 - **Out of scope:** Futures shapes, the replay, the words
 - **Invariants to preserve:** D18 and D19 as the owner decided them (a position below the range is left alone, only a stop loss acts; the order is removed only when completely filled; no timer, no fraction) and O1b written into this contract before it is `Ready`; `may_hold_exposure` is true for a waiting bot whose record has executed quantity, and `_holds_something` does not refuse the held entry's own fill; a fill is booked once by trade id; `STOPPED` only when the entry's status is terminal
 
@@ -47,6 +50,8 @@ D11 and D13: `entry_filled`, the held-opening start (book the fill, the stop fir
 ## 3. Acceptance criteria
 - [ ] 1. A full fill moves the bot to `RUNNING` with a ladder over the holding.
 - [ ] 2. A partial fill keeps the rest resting, holds exposure under the stop loss, lays no ladder until the order has filled completely and alerts once then hourly (D19); a full fill below the range raises no `entry_filled` and the position is left alone (D18).
+- [ ] 2a. A bot that holds the held entry's fill below the range and sees the price return inside it runs the held-opening start only: **no market opening order is sent**, the ladder is sized by `resume_plan` over the holding (a test locks it), and `_holds_something` compares the holding with the record's executed quantity.
+- [ ] 2b. A waiting bot holding a fill is watched: its stop loss fires through `(AWAITING_RANGE, stop)` and `GridStopper` closes the record's holding and cancels the rest; `may_hold_exposure` gains the `holds_fill` argument, `_WATCHES_EXITS` and the stale-feed set are routed through it (or a held-fill watch is added), and the matrix docstring is amended.
 - [ ] 3. A restart with a filled, partial, cancelled or unreadable entry follows §5; the `entry_filled` cell is taken inside the reconcile after the lease, the budget and the explained exposure.
 - [ ] 3a. A fill that arrives while the bot is `HALTED` or `ERROR` is booked by trade id without a transition and alerted; a halt or switch-off whose cancel is not confirmed keeps the record `ENDING` and says an order may still stand.
 - [ ] 4. Stop and `switch_off` cancel the entry, read its status and never report `STOPPED` early.
