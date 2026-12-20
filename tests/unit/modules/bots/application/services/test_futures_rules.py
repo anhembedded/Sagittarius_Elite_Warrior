@@ -10,7 +10,7 @@ empty account; and the Spot rules never judge a Futures snapshot or the other wa
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -221,3 +221,13 @@ def test_single_asset_margin_names_the_asset_it_counts() -> None:
 
     assert item.code == MARGIN_SHORT
     assert "1000.00 USDT" in item.reason
+
+
+def test_margin_short_names_when_its_balance_was_read() -> None:
+    """`BUG-283` option A: the Run step shows when its balance was read in UTC so a stale figure is visible."""
+    non_utc = datetime(2026, 10, 13, 9, 0, 0, tzinfo=timezone(timedelta(hours=7)))
+    facts = _facts(available_margin=Decimal(0), read_at=non_utc)
+    (item,) = judge_futures(FuturesLoaded(facts), NEEDS, START).items
+
+    assert item.code == MARGIN_SHORT
+    assert "read 2026-10-13 02:00:00 UTC" in item.reason
