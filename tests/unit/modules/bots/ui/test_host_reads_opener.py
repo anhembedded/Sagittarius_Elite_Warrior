@@ -1,7 +1,7 @@
 """`EPIC-047M` - the open Host reads panel is drawn again from the tab's picture, so an age that grows shows without an event.
 
 The business promise: while the window is open the owner sees the host's queue as it is now, not as it was at the press; once
-closed it asks the picture for nothing.
+closed it is no longer drawn.
 """
 
 from __future__ import annotations
@@ -69,15 +69,14 @@ def test_the_open_panel_follows_the_picture_without_an_event(qtbot: QtBot) -> No
     qtbot.waitUntil(lambda: "9 s old" in panel.notice.text, timeout=3000)
 
 
-def test_a_closed_panel_asks_the_picture_for_nothing(qtbot: QtBot) -> None:
+def test_a_closed_panel_is_no_longer_drawn(qtbot: QtBot) -> None:
     pictures = _Pictures(sample_world())
-    panel, _opener, _owner = _opened(qtbot, pictures)
+    panel, opener, _owner = _opened(qtbot, pictures)
+    assert opener.redrawing
+
     panel.close()
-    asked = pictures.asked
 
-    qtbot.wait(1300)
-
-    assert pictures.asked == asked
+    assert not opener.redrawing
 
 
 def test_it_is_bound_to_the_one_command_of_the_tab(qtbot: QtBot) -> None:

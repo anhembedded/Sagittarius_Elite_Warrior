@@ -36,6 +36,11 @@ class HostReadsOpener(QObject):
         self._timer.setInterval(REFRESH_MS)
         self._timer.timeout.connect(self._redraw_panel)
 
+    @property
+    def redrawing(self) -> bool:
+        """Whether the open panel is being drawn again each beat; false once it was closed or never opened."""
+        return self._timer.isActive()
+
     def belong_to(self, owner: QWidget) -> None:
         self._owner = owner
         self.setParent(owner)
