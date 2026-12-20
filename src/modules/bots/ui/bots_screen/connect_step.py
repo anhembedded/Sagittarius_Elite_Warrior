@@ -196,7 +196,7 @@ class ConnectStep(QObject):
             self._publish(connecting_view(AccountSource.for_venue(bot.venue)))
         self._ask(bot, ask_host_to_read=True)
         for delay in FOLLOW_UP_MS:
-            QTimer.singleShot(delay, lambda bot=bot: self._follow_up(bot))
+            QTimer.singleShot(delay, self, lambda bot=bot: self._follow_up(bot))
 
     def _follow_up(self, bot: BotSnapshot) -> None:
         """A read of what the host has published since, if the same bot is still selected and nothing is reading."""
