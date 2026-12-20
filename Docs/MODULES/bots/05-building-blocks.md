@@ -494,9 +494,12 @@ stored as one optional key of a kind's runtime through the kind-neutral codec
 function, the decision's verdict table (`bots/domain/held_entry_verdict.py` → `held_entry_verdict`):
 it takes the record, the evidence, the moment and the bounds, never a clock, and an unread answer
 never acts. The lifecycle gained one event, `entry_filled`, from `AWAITING_RANGE` and `RECOVERING` to
-`STARTING` (`bots/domain/bot_lifecycle_fsm_matrix.py` → `BotLifecycleEvent.ENTRY_FILLED`). No production
-code calls any of this until `EPIC-049D` (the keeper) and `EPIC-049E` (the fill, the restart, the stop
-and the Grid's opt-in).
+`STARTING` (`bots/domain/bot_lifecycle_fsm_matrix.py` → `BotLifecycleEvent.ENTRY_FILLED`). `EPIC-049D` adds the keeper over them: `HeldEntryKeeper`
+(`bots/application/services/entry/held_entry_keeper.py`) over the ports `IHeldEntryExchange`, `IHeldEntryHost` and
+`IHeldEntrySource`, with the gateway's adapter (`gateway_held_entry_exchange.py` → `GatewayHeldEntryExchange`) and
+the Grid's side (`kinds/grid/grid_held_entry.py` → `GridHeldEntry`). It is built and tested but **dark**: the
+default source returns no intent, so no bot arms an order until `EPIC-049E` (the fill, the restart, the stop and
+the Grid's opt-in).
 
 ## Built: the halt-recovery policy and ledger
 
