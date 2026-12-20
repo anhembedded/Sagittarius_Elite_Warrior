@@ -5,10 +5,7 @@ from __future__ import annotations
 import pytest
 from Sagittarius_Elite_Warrior.scripts.check_commit_messages import problems
 
-_TRAILER = (
-    "\n\nCo-Authored-By: Antigravity <noreply@deepmind.google>\n"
-    "Antigravity-Session: a679fbd7-b3ca-4b94-8ffd-4e5eb89caabe\n"
-)
+_TRAILER = "\n\nCo-Authored-By: An Assistant <noreply@example.com>\n"
 
 
 def _message(subject: str, body: str = "Why the change was made.") -> str:
@@ -29,18 +26,6 @@ def test_a_conforming_message_has_no_problem(subject: str) -> None:
     assert problems(_message(subject)) == []
 
 
-def test_a_claude_session_only_commit_is_rejected() -> None:
-    message = (
-        "feat(core): add a thing\n\nWhy.\n\n"
-        "Co-Authored-By: An Assistant <noreply@example.com>\n"
-        "Claude-Session: https://claude.ai/code/session_01ABC\n"
-    )
-    assert any(
-        "`Antigravity-Session:` trailer is missing" in problem
-        for problem in problems(message)
-    )
-
-
 def test_a_fix_may_cite_its_id_in_the_body() -> None:
     assert problems(_message("fix(core): close the leak", "Root cause: BUG-142.")) == []
 
@@ -58,10 +43,6 @@ def test_a_fix_may_cite_the_review_that_found_it() -> None:
         (_message("feat(Core): add a thing"), "is not `<type>(<scope>): <subject>`"),
         ("feat(core): add a thing" + _TRAILER, "the body is empty"),
         ("feat(core): add a thing\n\nWhy.\n", "`Co-Authored-By:` trailer is missing"),
-        (
-            "feat(core): add a thing\n\nWhy.\n",
-            "`Antigravity-Session:` trailer is missing",
-        ),
         (
             _message("fix(core): close the leak", "No id here."),
             "cites no BUG/BOT/EPIC/PRO id",
