@@ -3,7 +3,7 @@
 **Status:** 🔵 Backlog
 **Task type:** Execution
 **Reasoning demand:** Medium — words and documents
-**Readiness:** Draft — waits on 049E and the owner's answers O1–O3
+**Readiness:** Draft — waits on 049E and the owner's O5b (O1–O3 and O1b are answered)
 **Source:** the owner, 2026-12-20: *"bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại"* — "a bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again"
 **Risk:** 🟡 — wording on a real-money state
 **Complexity:** M

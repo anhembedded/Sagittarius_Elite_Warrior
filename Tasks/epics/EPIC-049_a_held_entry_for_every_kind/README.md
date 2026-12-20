@@ -1,6 +1,6 @@
 # EPIC-049 — A bot whose trigger is a limit holds its entry as an order on the exchange
 
-- **Status:** 🔵 Planned — the design (049A) is in review; nothing is built and nothing from 049C on is `Ready` until the owner confirms the scope (O5)
+- **Status:** 🔵 Planned — the design (049A) is in review; nothing is built and nothing is `Ready`; the owner confirmed only the probe (049B) and the seam (049C) (O5 = B), and every order-placing slice waits for O5b, asked after the probe
 - **Repositories:** Elite
 - **Origin:** the owner, 2026-12-20, in chat with the coordinating session: *"ko. cân nhắc lại lại chổ đó cho tui, cái này là sepc chung cho tất cả loại bot. bot nào có trigger price mà có thể đặ lệnh giữ cửa được thì đặt, và lấy mẫu cũng pahir chek xem cái lệnh đó còn trên binace, nếu ko thì phải đặt lại."* Translated: "No. Reconsider that for me; this is a spec common to every kind of bot. A bot that has a trigger price and can hold a door order places it, and the sampling must also check that the order is still on Binance, and if not, place it again." It reverses the owner's decline of 2026-10-28 ([BUG-276](../../bug_report/completed/BUG-276_a_waiting_grid_with_a_trigger_price_never_sees_a_wick_that_touched_the_trigger.md)).
 - **North star:** [`Docs/SPEC/SPEC-014_run_a_grid_bot.md`](../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md) and [`Docs/MODULES/bots/`](../../../Docs/MODULES/bots/README.md); both change in 049H.
@@ -37,7 +37,7 @@
 | :--- | :--- | :--- | :--- | :-: | :--- |
 | [EPIC-049A](incomplete/EPIC-049A_the_design_of_a_held_entry.md) | The design: decision record, options, owner questions, task contracts | Elite | None | 🟢 | In progress (pull request open) |
 | [EPIC-049B](incomplete/EPIC-049B_the_probe_on_the_exchange.md) | The probe: ten rows on the exchange, run by the owner, verdicts recorded | Elite | 049A accepted; O4 answered | 🟡 | Planned (Draft) |
-| [EPIC-049C](incomplete/EPIC-049C_the_seam_the_record_and_the_verdict.md) | The port, the record, its matrix and the verdict function, proved on the fake exchange | Elite | 049A accepted; O3, O5 | 🟡 | Planned (Draft) |
+| [EPIC-049C](incomplete/EPIC-049C_the_seam_the_record_and_the_verdict.md) | The port, the record, its matrix and the verdict function, proved on the fake exchange | Elite | 049A accepted (O5 = B confirmed it) | 🟡 | Planned (Draft) |
 | [EPIC-049D](incomplete/EPIC-049D_a_spot_grid_holds_its_entry.md) | A Spot Grid arms, checks, replaces and cancels its held entry; the sampled gate is the fallback | Elite | 049B (its R2 verdict), 049C; O3, O6 | 🔴 | Planned (Draft) |
 | [EPIC-049E](incomplete/EPIC-049E_the_fill_the_restart_and_the_stop.md) | The fill transition, the ladder over the holding, the partial-fill behaviour of D19, the restart, the Stop and the switch-off | Elite | 049D; O1, O2 | 🔴 | Planned (Draft) |
 | [EPIC-049F](incomplete/EPIC-049F_a_futures_grid_holds_its_entry.md) | The Futures shapes (LONG and SHORT), the stop placed first, the position-mode and margin facts | Elite | 049E | 🔴 | Planned (Draft) |

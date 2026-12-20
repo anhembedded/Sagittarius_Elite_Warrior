@@ -9,6 +9,7 @@
 **Complexity:** M
 **Epic (optional):** [EPIC-049](../README.md)
 **SPEC (optional):** [`SPEC-014`](../../../../Docs/SPEC/SPEC-014_run_a_grid_bot.md)
+**O6:** the verdict function's `unread` row implements O6's recommended default (nothing acts, the sampled gate stays off); the hourly alert and any long-unread policy are 049D's and stay open until the owner answers O6.
 **Depends on:** 049A accepted
 
 ---
