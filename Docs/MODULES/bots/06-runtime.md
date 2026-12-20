@@ -104,6 +104,25 @@ seven reads a minute. A resend of a lost answer waits for `sent_at` + `recvWindo
 replaced. Everything ends in the sampled gate with one `BotHeldEntryEvent`, except an order that may still
 stand, which keeps the gate off and says so.
 
+## Built: a held entry that fills (EPIC-049E; no kind opts in yet)
+
+The held entry's client ids are registered with the run as opening orders (`OffLadderOrders.add_opening`, from
+`GridHeldEntryHost.save_record`), so a fill reported by the stream, or read from the order history by
+`OpeningFillsBooking`, is booked into the run **once by trade id** like an opening slice's. The status read decides
+the record: `FILLED`, or an end with a quantity executed, is a *settled* fill (`GridHeldEntry.holds_a_settled_fill`);
+a `PARTIAL` order may still fill, so no ladder is laid (decision D19). The bot holds exposure from the first fill:
+`may_hold_exposure(…, holds_fill=True)` (`BotRunState` reads it from the record), so the stop loss watches a bot that
+is still in `AWAITING_RANGE` (`_WATCHES_EXITS` names that state; `may_hold_exposure` decides), and the range-exit close
+never acts on it (O1b = A). The same rule subjects a waiting bot that holds a fill to the watches of a bot that holds
+one (`exposure_watched`): the stale-feed halt, the terms refresh, the key probe and the liquidation watch.
+
+`GridHeldEntry.settle(price)`, called with every price the waiting bot hears and after the keeper acted: outside the
+range the bot is left alone (D18); inside it, with the symbol trading, it books what the history holds and waits until the run has counted the fill (a holding of zero, or under 99 % of
+the executed quantity, never passes: a ladder over an unbooked fill would be sized to the whole capital again), then
+releases the record through the keeper, takes `entry_filled` to `STARTING` and `GridStartSequence.run_held_opening` lays the Resume's ladder over what
+it holds (`resume_plan`: SELLs sized to the holding, BUYs to the capital left), with **no market order**. A Stop in the
+wait already cancels every tagged order, the entry's included, and sells the holding (`GridStopSequence`).
+
 ## Built: the stop-to-liquidation floor (`BOT-227`)
 
 *How far before its estimated liquidation must a Futures exit sit?* At least the larger of the owner's 1 % of the exit and half a daily ATR (`bots/domain/grid/futures_liq_gap_floor.py` → `liq_gap_floor`; the thresholds `FuturesGridThresholds.min_liq_gap_ratio`, `min_liq_gap_atr`): the ATR can only raise the floor. The Plan (`bots/domain/grid/futures_grid_checks.py` → `judge_futures_plan`) and the Start (`bots/application/services/venue/futures_start_checks.py` → `FuturesStartChecks.refusal`) call the same function, with the ATR one reader gives both (`bots/application/kinds/grid/daily_atr_reader.py` → `DailyAtrReader.read`: the stored daily candles of the venue's own market, never fetched). Candles missing, fewer than 15, or with the newest over two days old give no ATR, and the floor is the 1 % alone: the refusal's words and a `[plan-risk]` line say so (`FuturesStartReads.daily_atr_reading`). Decision: `Tasks/epics/EPIC-039_futures_venue_profile/DECISION_2026-10-22_the_liquidation_floor_follows_the_daily_atr.md`. **Limit:** the multiple is proposed, not yet confirmed by the owner.

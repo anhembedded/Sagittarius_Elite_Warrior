@@ -261,7 +261,9 @@ RECOVERABLE_STATES: frozenset[BotLifecycleState] = frozenset(
 
 
 def may_hold_exposure(
-    state: BotLifecycleState, recovering_from: BotLifecycleState | None = None
+    state: BotLifecycleState,
+    recovering_from: BotLifecycleState | None = None,
+    holds_fill: bool = False,
 ) -> bool:
     """Whether a bot in `state` may hold an order or a position (`EPIC-044`, ADR 044 D2).
 
@@ -269,7 +271,13 @@ def may_hold_exposure(
     the bot is outside its range by definition and has placed nothing. Every watch that exists
     to protect exposure (the exit watch, the range-exit close, the stale-feed halt, the
     rate-limit halt, the protective-stop supervision) asks here instead of naming states, so a
-    waiting bot is not closed, stopped or halted by a cause that needs a position."""
+    waiting bot is not closed, stopped or halted by a cause that needs a position.
+
+    `holds_fill` (`EPIC-049E`, decision D18) is the one exception: a waiting bot whose held entry
+    order has filled, in whole or in part, holds a position, so its stop loss must watch it. The
+    default keeps every caller as it was."""
+    if holds_fill:
+        return True
     if state is _S.AWAITING_RANGE:
         return False
     return not (state is _S.RECOVERING and recovering_from is _S.AWAITING_RANGE)

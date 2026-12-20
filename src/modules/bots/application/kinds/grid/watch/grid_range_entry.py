@@ -156,6 +156,11 @@ class GridRangeEntry:
         if state.state is not _S.AWAITING_RANGE:
             self._forget()
             return
+        if self._held.settle(price):
+            # The held entry filled: the bot holds a position and the ladder is laid over it
+            # (or it is left alone outside the range), never a second market opening.
+            self._forget()
+            return
         if self._held.blocks_the_sampled_gate:
             # H1 (decision D8): an order held on the exchange owns the entry; a second one at
             # market would race it.

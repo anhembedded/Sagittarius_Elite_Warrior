@@ -13,6 +13,7 @@ unchanged. The Grid's opt-in is `EPIC-049E`'s last pull request.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
@@ -22,6 +23,12 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_hous
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.grid_run_context import (
     GridRunContext,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.start.grid_start_sequence import (
+    GridStartSequence,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.kinds.grid.start.opening_fills_booking import (
+    OpeningFillsBooking,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.entry.gateway_held_entry_exchange import (
     GatewayHeldEntryExchange,
@@ -50,7 +57,15 @@ from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_held_entry_host impo
     IHeldEntryHost,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.domain.bot_lifecycle_fsm_matrix import (
+    BotLifecycleEvent,
     BotLifecycleState,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.domain.grid.range_position import (
+    RangePosition,
+    range_position,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.domain.held_entry_fsm_matrix import (
+    HeldEntryState,
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.client_order_id import (
     generate_client_order_id,
@@ -63,6 +78,12 @@ from Sagittarius_Elite_Warrior.src.modules.trading.contracts.owner_budget_regist
 )
 
 logger = logging.getLogger("App.Bots.HeldEntry")
+
+#: What of the executed quantity must be booked before a ladder is laid over it (a Spot buy's
+#: fee in base is at most 0.1 %).
+_BOOKED_AT_LEAST = Decimal("0.99")
+#: The most often the order history is asked for a fill the run has not counted.
+_BOOK_EVERY_SECONDS = 5.0
 
 
 class GridHeldEntryHost(IHeldEntryHost):
@@ -107,6 +128,11 @@ class GridHeldEntryHost(IHeldEntryHost):
 
     def save_record(self, record: HeldEntryRecord | None) -> bool:
         state = self._context.state
+        if record is not None:
+            # Every id of the episode is the bot's own order: a fill of one is booked into the
+            # run by trade id, as an opening slice's is (`OffLadderOrders.add_opening`).
+            for client_id in record.episode_ids:
+                self._context.off_ladder.add_opening(client_id)
         state.update(replace(state.runtime, held_entry=record))
         return state.storage_failure is None
 
@@ -130,11 +156,16 @@ class GridHeldEntry:
         self,
         context: GridRunContext,
         status: SymbolStatusGate,
+        start: GridStartSequence,
     ) -> None:
         self._context = context
         self._status = status
+        self._start = start
         self._housekeeping = GridHousekeeping(context)
         self._keeper: HeldEntryKeeper | None = None
+        self._opening_fills = OpeningFillsBooking(context)
+        self._on_ladder_laid: Callable[[], None] = lambda: None
+        self._booked_at: float | None = None
 
     @property
     def blocks_the_sampled_gate(self) -> bool:
@@ -171,6 +202,7 @@ class GridHeldEntry:
         """The price watch's beat (5 s): the keeper reads the order when it is due."""
         if self._context.state.runtime.held_entry is not None:
             self._keeper_built().on_beat()
+            self._settle_at_the_book_price()
 
     def on_order_mentioned(self, client_order_id: str) -> None:
         """The user stream mentioned one of the bot's orders: if it is the entry's, ask the exchange
@@ -178,6 +210,100 @@ class GridHeldEntry:
         record = self._context.state.runtime.held_entry
         if record is not None and client_order_id in record.episode_ids:
             self._keeper_built().on_prompt()
+            self._settle_at_the_book_price()
+
+    @property
+    def holds_a_settled_fill(self) -> bool:
+        """The held order is over and the bot holds what it bought: it filled whole, or it ended
+        with a quantity executed. Only then may a ladder be laid over the holding (decision D19:
+        none while the order may still fill)."""
+        record = self._context.state.runtime.held_entry
+        if record is None:
+            return False
+        return record.state is HeldEntryState.FILLED or (
+            record.state is HeldEntryState.ENDED and record.executed > 0
+        )
+
+    def settle(self, price: Decimal) -> bool:
+        """A price arrived for a bot that holds a settled fill: the bot is left alone below or above
+        its range (decision D18) and, once the price is inside it, lays its ladder over the
+        holding, with no second market opening (O1b = A, D11). Answers whether the held entry
+        owns this price, so the sampled gate must not look at it."""
+        context = self._context
+        state = context.state
+        if (
+            not self.holds_a_settled_fill
+            or state.state is not BotLifecycleState.AWAITING_RANGE
+        ):
+            return False
+        params = context.params
+        if (
+            range_position(price, params.lower, params.upper)
+            is not RangePosition.INSIDE
+        ):
+            return True
+        if not self._status.read().trades:
+            return True
+        record = state.runtime.held_entry
+        if record is None or not self._fill_is_booked(record):
+            return True
+        self._keeper_built().release()
+        state.transition(BotLifecycleEvent.ENTRY_FILLED)
+        logger.info(
+            "Bot %s: the held entry filled and the price %s is inside the range; laying the "
+            "ladder over %s %s [held-entry-ladder]",
+            state.bot_id,
+            price,
+            state.runtime.inventory,
+            context.base_asset,
+        )
+        self._start.run_held_opening(price)
+        if state.bot.state is BotLifecycleState.RUNNING:
+            self._on_ladder_laid()
+        return True
+
+    def after_the_ladder_is_laid(self, act: Callable[[], None]) -> None:
+        """What to do once a ladder was laid over a held fill: the price reaction skips the
+        range-exit close's first beat, as it does for an entry the sampled gate made."""
+        self._on_ladder_laid = act
+
+    def _fill_is_booked(self, record: HeldEntryRecord) -> bool:
+        """The exchange says the order filled, but the run has to have counted it before a ladder
+        is sized to the holding: a ladder laid over an unbooked fill would be sized to the whole
+        capital again. The stream may already have reported it; else the history is asked, at most
+        once per `_BOOK_EVERY_SECONDS` (a busy price feed must not become a burst of reads). A Spot
+        buy pays its fee in base (at most 0.1 %), so what was booked is judged against 99 % of the
+        executed quantity, and a holding of zero never passes (a held entry is a long Spot or
+        position entry, whose inventory is positive)."""
+        if self._counted(record):
+            return True
+        now = self._context.monotonic.seconds()
+        if self._booked_at is None or now - self._booked_at >= _BOOK_EVERY_SECONDS:
+            self._booked_at = now
+            self._opening_fills.book()
+            if self._counted(record):
+                return True
+            logger.info(
+                "Bot %s: the held entry filled %s but the run has booked %s; the ladder waits "
+                "for the fill [opening-fills]",
+                self._context.state.bot_id,
+                record.executed,
+                self._context.state.runtime.inventory,
+            )
+        return False
+
+    def _counted(self, record: HeldEntryRecord) -> bool:
+        booked = self._context.state.runtime.inventory
+        return booked > 0 and booked >= record.executed * _BOOKED_AT_LEAST
+
+    def _settle_at_the_book_price(self) -> None:
+        """After the keeper acted: if it just learned the fill, use the book price now."""
+        if not self.holds_a_settled_fill:
+            return
+        try:
+            self.settle(self._context.reference_price.fresh())
+        except (FreshPriceUnavailableError, ExchangeRateLimitedError):
+            return
 
     def _facts(self) -> ArmFacts | None:
         context = self._context

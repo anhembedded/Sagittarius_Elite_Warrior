@@ -53,9 +53,15 @@ STATE_SETS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
         "STARTING RUNNING PAUSED RECOVERING HALTED AWAITING_RECOVERY AWAITING_RANGE STOPPING ERROR",
     ),
     # --- the watches that protect exposure (through `may_hold_exposure`) ---
+    # AWAITING_RANGE is a member, and `holds_in` still refuses it unless the bot's held entry
+    # order filled (`may_hold_exposure(..., holds_fill=True)`, `EPIC-049E`, decision D18).
     _M + "application/kinds/grid/watch/grid_price_reaction.py::_WATCHES_EXITS": _row(
-        "STARTING RUNNING PAUSED RECOVERING HALTED AWAITING_RECOVERY ERROR",
-        "DRAFT AWAITING_RANGE STOPPING STOPPED",
+        "STARTING RUNNING PAUSED RECOVERING HALTED AWAITING_RECOVERY ERROR AWAITING_RANGE",
+        "DRAFT STOPPING STOPPED",
+    ),
+    _M + "application/kinds/grid/watch/grid_price_reaction.py::_WAITING": _row(
+        "AWAITING_RANGE",
+        "DRAFT STARTING RUNNING PAUSED RECOVERING HALTED AWAITING_RECOVERY STOPPING STOPPED ERROR",
     ),
     _M
     + "application/kinds/grid/watch/grid_rate_limit_pause.py::_HALTED_BY_A_LIMIT": _row(

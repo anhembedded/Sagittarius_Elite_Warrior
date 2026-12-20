@@ -121,7 +121,22 @@ class BotRunState:
     @property
     def may_hold_exposure(self) -> bool:
         """Whether this bot may hold an order or a position now (`EPIC-044`, ADR 044 D2)."""
-        return may_hold_exposure(self._bot.state, self._bot.lifecycle.recovering_from)
+        return may_hold_exposure(
+            self._bot.state, self._bot.lifecycle.recovering_from, self._holds_fill
+        )
+
+    @property
+    def _holds_fill(self) -> bool:
+        """Whether the bot's held entry order has filled, in whole or in part: it holds a
+        position it has not laid a ladder over (`EPIC-049E`, decision D18)."""
+        held = self._runtime.held_entry
+        return held is not None and held.executed > 0
+
+    @property
+    def _waits_holding_fill(self) -> bool:
+        """A bot still waiting for its range that holds what its entry order bought: only its
+        stop loss and the exits of a position watch it (decision D18)."""
+        return self._bot.state is BotLifecycleState.AWAITING_RANGE and self._holds_fill
 
     def holds_in(self, states: frozenset[BotLifecycleState]) -> bool:
         """Whether the bot is in one of `states` and may hold exposure (`EPIC-044`, ADR 044 D2):
@@ -132,7 +147,9 @@ class BotRunState:
     def exposure_watched(self) -> bool:
         """Whether the watches that protect exposure apply now: the state holds or lays orders
         (`PRICE_STALENESS_HALTS`) and may hold exposure (`EPIC-044`, ADR 044 D7)."""
-        return self.state in PRICE_STALENESS_HALTS and self.may_hold_exposure
+        return (
+            self.state in PRICE_STALENESS_HALTS or self._waits_holding_fill
+        ) and self.may_hold_exposure
 
     @property
     def waits_for_a_quiet_feed(self) -> bool:

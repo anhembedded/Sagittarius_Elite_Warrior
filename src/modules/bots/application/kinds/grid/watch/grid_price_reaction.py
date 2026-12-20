@@ -89,8 +89,13 @@ _WATCHES_EXITS: frozenset[BotLifecycleState] = frozenset(
         _S.HALTED,
         _S.AWAITING_RECOVERY,
         _S.ERROR,
+        # `EPIC-049E`: a waiting bot holds nothing, so `may_hold_exposure` refuses it, unless its
+        # held entry order filled: then its stop loss watches the position (decision D18).
+        _S.AWAITING_RANGE,
     }
 )
+
+_WAITING = frozenset({_S.AWAITING_RANGE})
 
 
 #: How often the price the bot heard is saved with its state (`EPIC-035M`): the
@@ -152,10 +157,14 @@ class GridPriceReaction:
         if not self._exits_on_mark:
             self._exit_if_crossed(tick, low, high, "price")
 
+    def skip_the_range_exit_once(self) -> None:
+        """A ladder was just laid: the range-exit close skips one beat (ADR 044 D7)."""
+        self._range_exit_skips = 1
+
     def _exits_watched(self) -> bool:
         """The exits are watched while the bot may hold an order or a position (ADR 044 D7)."""
         state = self._context.state
-        return state.state in _WATCHES_EXITS and state.may_hold_exposure
+        return state.holds_in(_WATCHES_EXITS)
 
     def _enter_if_waiting(self, price: Decimal) -> bool:
         """Hand the price to the entry of a bot waiting for its range; answers whether the bot
@@ -207,6 +216,10 @@ class GridPriceReaction:
     def _close_if_out_of_range(self, mark: Decimal) -> None:
         params = self._context.params
         if params.on_range_exit is not RangeExit.CLOSE:
+            return
+        if self._context.state.holds_in(_WAITING):
+            # O1b = A: below the range the bot holds and does nothing until the price is back
+            # inside it; only its stop loss acts (decision D18).
             return
         if self._range_exit_skips > 0:
             self._range_exit_skips -= 1

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal
 from enum import Enum
 
@@ -54,6 +55,9 @@ from Sagittarius_Elite_Warrior.src.modules.trading.contracts.order_request impor
     OrderRequest,
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.order_side import OrderSide
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.order_status import (
+    OrderStatus,
+)
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.order_type import OrderType
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.owner_budget import (
     OwnerInventory,
@@ -79,6 +83,9 @@ class SimulatedBook:
 
     def __init__(self) -> None:
         self.open: dict[str, Order] = {}
+        #: Orders that ended (filled, cancelled, expired): the exchange still answers a read of
+        #: one by client id (probe R2), with its status and the quantity executed.
+        self.ended: dict[str, Order] = {}
         self.requests: list[OrderRequest] = []
         self.cancels: list[str] = []
         #: Every order the venue accepted, market slices included, in order.
@@ -103,6 +110,27 @@ class SimulatedBook:
         #: owner's inventory from (`BUG-194`).
         self.bought_base = Decimal(0)
         self.bought_quote = Decimal(0)
+
+
+def end_order(
+    book: SimulatedBook, client_order_id: str, status: OrderStatus, executed: Decimal
+) -> None:
+    """The exchange ends one open order: it leaves the open list and stays readable by its id."""
+    order = book.open.pop(client_order_id)
+    book.ended[client_order_id] = replace(
+        order, status=status, executed_quantity=executed
+    )
+
+
+def part_fill_order(
+    book: SimulatedBook, client_order_id: str, executed: Decimal
+) -> None:
+    """Part of one open order fills: it stays open, `PARTIALLY_FILLED`, with what executed."""
+    book.open[client_order_id] = replace(
+        book.open[client_order_id],
+        status=OrderStatus.PARTIALLY_FILLED,
+        executed_quantity=executed,
+    )
 
 
 class SimulatedSubmission(IOrderSubmission):
@@ -201,7 +229,9 @@ class SimulatedActivity(IAccountActivity):
         )
 
     def find_order(self, symbol: str, client_order_id: str) -> Order | None:
-        order = self._book.open.get(client_order_id)
+        order = self._book.open.get(client_order_id) or self._book.ended.get(
+            client_order_id
+        )
         return order if order is not None and order.symbol == symbol else None
 
     def order_history(self, request: HistoryRequest) -> HistoryPage[OrderRecord]:
