@@ -4,10 +4,11 @@
     python3 scripts/render_bots_design_tables.py --write    # rewrite the documents
     python3 scripts/render_bots_design_tables.py --check    # exit 1 when one differs
 
-Five tables, each between a pair of markers in its document:
+Six tables, each between a pair of markers in its document:
 
-- `lifecycle`, `grid-level` and `protective-stop` in `state-machines.md`: every row of
-  `BOT_LIFECYCLE_TRANSITIONS`, `GRID_LEVEL_TRANSITIONS` and `PROTECTIVE_STOP_TRANSITIONS`,
+- `lifecycle`, `grid-level`, `protective-stop` and `held-entry` in `state-machines.md`: every row of
+  `BOT_LIFECYCLE_TRANSITIONS`, `GRID_LEVEL_TRANSITIONS`, `PROTECTIVE_STOP_TRANSITIONS` and
+  `HELD_ENTRY_TRANSITIONS`,
   in the order the code declares them;
 - `halt-recovery` in `10-quality.md`: the effective halt-recovery policy of every kind on
   every market, merged from the common, kind and venue layers (`EPIC-042B`);
@@ -58,6 +59,9 @@ from Sagittarius_Elite_Warrior.src.modules.bots.domain.halt_recovery_policy impo
     EffectivePolicy,
     RecoveryLayer,
     effective_policy,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.domain.held_entry_fsm_matrix import (
+    HELD_ENTRY_TRANSITIONS,
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.owner_budget import (
     OwnerBudgetCaps,
@@ -434,6 +438,7 @@ def blocks() -> dict[tuple[Path, str], str]:
         (STATE_MACHINES, "protective-stop"): render_transitions(
             PROTECTIVE_STOP_TRANSITIONS
         ),
+        (STATE_MACHINES, "held-entry"): render_transitions(HELD_ENTRY_TRANSITIONS),
         (QUALITY, "timing"): render_timing(),
         (QUALITY, "halt-recovery"): render_halt_recovery(
             ((GRID_KIND_ID, GRID_RECOVERY_LAYER),), _venue_profiles()
