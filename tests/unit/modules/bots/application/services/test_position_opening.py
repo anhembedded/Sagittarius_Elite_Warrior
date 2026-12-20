@@ -11,6 +11,9 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.positions import (
+    opening_futures,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.venue_settings_gate_result import (
     GateOutcome,
     GateResult,
@@ -28,9 +31,11 @@ from Sagittarius_Elite_Warrior.src.modules.bots.domain.verdict import (
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.order_side import OrderSide
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.order_type import OrderType
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.owner_budget_registration import (
+    OwnerBudgetRefusal,
     OwnerBudgetRegistrationResult,
 )
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.owner_position import (
+    ForeignPosition,
     PositionDivergence,
     PositionDivergenceKind,
 )
@@ -192,3 +197,66 @@ def test_a_resume_over_a_short_or_neutral_grid_proposes_nothing_and_says_why(
     assert world.executor.proposal is None
     assert "short or neutral grid" in world.runtime().reason_detail
     assert world.book.requests == []
+
+
+def test_opening_retries_foreign_position_while_exchange_history_catches_up(
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`BUG-285`: right after a market opening fills, `positionRisk` can already show the new
+    position while `allOrders`/`userTrades` still lag and report zero (`FOREIGN_POSITION`).
+    The opening retries briefly instead of immediately halting and closing its own position."""
+    monkeypatch.setattr(opening_futures, "_OPENING_COUNT_RETRY_DELAYS_S", (0.0,) * 4)
+    world, _ = a_position_world(opens_positions=True)
+    foreign = OwnerBudgetRegistrationResult(
+        OwnerBudgetRefusal.FOREIGN_POSITION,
+        foreign_position=ForeignPosition("BTCUSDT", D("100")),
+    )
+    answers = iter([foreign, foreign, a_registration("100")])
+    calls = 0
+
+    def answer() -> OwnerBudgetRegistrationResult:
+        nonlocal calls
+        calls += 1
+        return next(answers)
+
+    world.session.register_owner_budget_answers_from(answer)
+
+    with caplog.at_level("INFO", logger="App.Bots.GridExecutor"):
+        world.executor.start()
+
+    assert world.state() is S.RUNNING
+    assert calls == 3
+    assert [r for r in world.book.requests if r.order_type is OrderType.LIMIT] != []
+    assert any("[opening-retry]" in record.message for record in caplog.records)
+
+
+def test_opening_still_refuses_foreign_position_that_persists_after_retries(
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`BUG-285`: a genuine foreign position that never appears in the bot's tagged history is
+    still refused as `start_refused` after the bounded retries expire."""
+    monkeypatch.setattr(opening_futures, "_OPENING_COUNT_RETRY_DELAYS_S", (0.0,) * 4)
+    world, _ = a_position_world(opens_positions=True)
+    foreign = OwnerBudgetRegistrationResult(
+        OwnerBudgetRefusal.FOREIGN_POSITION,
+        foreign_position=ForeignPosition("BTCUSDT", D("100")),
+    )
+    calls = 0
+
+    def answer() -> OwnerBudgetRegistrationResult:
+        nonlocal calls
+        calls += 1
+        return foreign
+
+    world.session.register_owner_budget_answers_from(answer)
+
+    with caplog.at_level("INFO", logger="App.Bots.GridExecutor"):
+        world.executor.start()
+
+    _refused_and_stopped(world)
+    retries = [r for r in caplog.records if "[opening-retry]" in r.message]
+    assert len(retries) == 4
+    assert "that this bot did not open" in world.runtime().reason_detail
+    assert [r for r in world.book.requests if r.order_type is OrderType.LIMIT] == []

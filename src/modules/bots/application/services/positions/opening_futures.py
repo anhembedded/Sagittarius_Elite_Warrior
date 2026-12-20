@@ -58,18 +58,33 @@ from Sagittarius_Elite_Warrior.src.modules.bots.domain.market_slices import (
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.order_side import OrderSide
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.owner_budget_registration import (
     OwnerBudgetRefusal,
+    OwnerBudgetRegistrationResult,
 )
 
 logger = logging.getLogger("App.Bots.GridExecutor")
+
+#: `BUG-285`: Binance's history endpoints (`allOrders`, `userTrades`) can lag briefly behind
+#: `positionRisk` immediately after a market opening fills, causing a one-shot registration to
+#: misread the bot's own fill as `FOREIGN_POSITION`.
+_OPENING_COUNT_RETRY_DELAYS_S: tuple[float, ...] = (0.5, 1.0, 2.0, 3.0)
 
 
 class PositionOpening(IOpeningStrategy):
     """Opens the plan's position at market, has it counted, and lays the ladder over it."""
 
-    def __init__(self, context: GridRunContext, checks: FuturesStartChecks) -> None:
+    def __init__(
+        self,
+        context: GridRunContext,
+        checks: FuturesStartChecks,
+        *,
+        retry_delays: tuple[float, ...] | None = None,
+    ) -> None:
         self._context = context
         self._checks = checks
         self._housekeeping = GridHousekeeping(context)
+        self._retry_delays = (
+            _OPENING_COUNT_RETRY_DELAYS_S if retry_delays is None else retry_delays
+        )
 
     def open(self, plan: GridPlan) -> OpeningResult:
         refusal = self._checks.refusal(plan)
@@ -118,11 +133,40 @@ class PositionOpening(IOpeningStrategy):
                 return False
         return True
 
+    def _register_opening(self, plan: GridPlan) -> OwnerBudgetRegistrationResult | None:
+        """Register after opening, re-reading briefly if `FOREIGN_POSITION` appears right after a
+        filled opening while exchange history catches up with `positionRisk` (`BUG-285`).
+        Returns `None` when a stop is requested while waiting to re-read."""
+        registration = self._housekeeping.register()
+        if plan.opening_quantity == 0:
+            return registration
+        total = len(self._retry_delays)
+        for attempt, delay in enumerate(self._retry_delays, start=1):
+            if registration.refusal is not OwnerBudgetRefusal.FOREIGN_POSITION:
+                return registration
+            if stop_asked(self._context):
+                return None
+            logger.info(
+                "Bot %s: opening not yet in the exchange's history (%s); "
+                "waiting %.1fs to re-read (%d/%d) [opening-retry]",
+                self._context.state.bot_id,
+                refusal_text(registration),
+                delay,
+                attempt,
+                total,
+            )
+            if self._context.stop_requested.wait(delay):
+                return None
+            registration = self._housekeeping.register()
+        return registration
+
     def _count_opening(self, plan: GridPlan) -> bool:
         """Have trading count the opening from the exchange's record, and say whether the
         reduce-only SELLs of `plan` are covered by the position it derived."""
         state = self._context.state
-        registration = self._housekeeping.register()
+        registration = self._register_opening(plan)
+        if registration is None:
+            return False
         if not registration.registered or registration.position is None:
             kind = (
                 OrderOutcomeKind.SWITCH_OFF
