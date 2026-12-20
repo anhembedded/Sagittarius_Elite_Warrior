@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC
 from decimal import ROUND_CEILING, ROUND_FLOOR
 
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.venue.exchange_rules import (
@@ -177,7 +178,8 @@ def margin_short_for_ladder(context: FuturesRuleContext) -> RuleOutcome:
                 MARGIN_SHORT,
                 f"The ladder's worst case needs {money(needs.initial_margin, ROUND_CEILING)} "
                 f"{facts.quote_asset} of initial margin and {facts.venue_title} has "
-                f"{money(facts.available_margin, ROUND_FLOOR)} {facts.quote_asset} available; "
+                f"{money(facts.available_margin, ROUND_FLOOR)} {facts.quote_asset} available "
+                f"(read {facts.read_at.astimezone(UTC).strftime('%Y-%m-%d %H:%M:%S')} UTC); "
                 "lower the capital or the leverage, or add margin",
                 BotRefusal.BALANCE_TOO_SMALL,
             ),
