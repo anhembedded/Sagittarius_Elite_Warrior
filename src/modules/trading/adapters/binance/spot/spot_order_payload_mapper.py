@@ -178,5 +178,5 @@ def map_spot_order_payload_to_order(payload: dict[str, Any]) -> Order:
         stop_price=_decimal_or_none(payload.get("stopPrice")),
         time_in_force=time_in_force_or_none(payload.get("timeInForce")),
         order_time=_order_time_or_none(payload),
-        executed_quantity=Decimal(str(payload.get("executedQty", "0"))),
+        executed_quantity=Decimal(str(payload.get("executedQty") or "0")),
     )

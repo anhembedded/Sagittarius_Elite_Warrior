@@ -83,5 +83,7 @@ class Order:
     #: `EPIC-049D` — the cumulative base quantity the exchange reports as filled (`executedQty`),
     #: zero where the payload carries none (a locally built order, a conditional order). A status
     #: read of an order that filled in part, expired or was cancelled needs it: the status alone
-    #: cannot tell "ended with nothing" from "ended holding a position" (probe R5).
+    #: cannot tell "ended with nothing" from "ended holding a position" (probe R5). Only the REST
+    #: payload mappers fill it: an order built from a user-stream update leaves it zero, so such an
+    #: order must never feed a decision that reads it (the held-entry check reads by client id).
     executed_quantity: Decimal = Decimal(0)
