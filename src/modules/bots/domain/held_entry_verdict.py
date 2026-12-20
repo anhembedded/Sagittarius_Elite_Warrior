@@ -10,6 +10,8 @@ D10, D20, D23):
     that had filled), so neither is an input here;
   · **unread never acts** (D9c): it yields "keep" or the unread alert, nothing that sends,
     cancels, replaces, fills or falls back;
+  · an order that vanished after it was acknowledged is searched for in the order's trades and the
+    holding, then cancelled by id and read again, and only then halts (`ENTRY_UNKNOWN`);
   · a send whose answer was lost is read, not resent, until `sent_at` plus `resend_after` has
     passed and a second read after it still says there is no such order (review round 1,
     blocker 1: an ended order's id is reusable, R2, so an early resend could buy twice); a
@@ -74,6 +76,7 @@ class HeldEntryAction(str, Enum):
     RETRY_CANCEL = "retry_cancel"
     END_NOTHING_FILLED = "end_nothing_filled"
     READ_TRADES_FIRST = "read_trades_first"
+    CANCEL_AND_REREAD = "cancel_and_reread"
     HALT_ENTRY_UNKNOWN = "halt_entry_unknown"
     ALERT_UNREAD = "alert_unread"
 
@@ -86,6 +89,8 @@ class HeldEntryEvidence:
     kind: EvidenceKind
     #: The order's status; `None` on a status read means the exchange holds no such order.
     status: OrderStatus | None = None
+    #: The cumulative executed quantity the exchange reported with `status`. There is no default:
+    #: an omitted zero would turn a partly filled `EXPIRED` order into a replacement (review).
     executed: Decimal = Decimal(0)
 
     def __post_init__(self) -> None:
@@ -93,6 +98,15 @@ class HeldEntryEvidence:
             raise ValueError("a stream event carries the order's status")
         if self.executed < 0:
             raise ValueError("an executed quantity is not negative")
+        if self.status is OrderStatus.NEW and self.executed != 0:
+            raise ValueError("an order that is NEW has nothing executed")
+        if (
+            self.status in (OrderStatus.PARTIALLY_FILLED, OrderStatus.FILLED)
+            and self.executed <= 0
+        ):
+            raise ValueError(
+                f"an order that is {self.status.value} has a quantity executed"
+            )
 
 
 def stream_event(
@@ -102,11 +116,14 @@ def stream_event(
     return HeldEntryEvidence(EvidenceKind.STREAM_EVENT, status, executed)
 
 
-def status_read(
-    status: OrderStatus | None, executed: Decimal = Decimal(0)
-) -> HeldEntryEvidence:
-    """The exchange's answer to a read by client id; `None` is "no such order"."""
+def status_read(status: OrderStatus, executed: Decimal) -> HeldEntryEvidence:
+    """The exchange's answer to a read by client id, with the executed quantity it reports."""
     return HeldEntryEvidence(EvidenceKind.STATUS_READ, status, executed)
+
+
+def no_such_order() -> HeldEntryEvidence:
+    """The exchange answered that it holds no order under the id."""
+    return HeldEntryEvidence(EvidenceKind.STATUS_READ, None)
 
 
 def unread() -> HeldEntryEvidence:
@@ -138,7 +155,7 @@ def held_entry_verdict(
         )
     if evidence.status is None:
         return _for_no_such_order(record, now, timing)
-    return _for_status(record, evidence.status, evidence.executed, now, timing)
+    return _for_status(record, evidence, now, timing)
 
 
 def _for_unread(record: HeldEntryRecord, timing: HeldEntryTiming) -> HeldEntryAction:
@@ -151,14 +168,23 @@ def _for_unread(record: HeldEntryRecord, timing: HeldEntryTiming) -> HeldEntryAc
 def _for_no_such_order(
     record: HeldEntryRecord, now: datetime, timing: HeldEntryTiming
 ) -> HeldEntryAction:
-    """The exchange holds no order under the id (a status read answered `None`)."""
-    if record.state is _S.ENDING:
-        return HeldEntryAction.END_NOTHING_FILLED
+    """The exchange holds no order under the id (a status read answered `None`).
+
+    An acknowledged order that vanished has three steps (§5): the keeper reads the order's trades
+    and the holding (`READ_TRADES_FIRST`), sets `reconstruction_tried` when they show nothing, then
+    cancels by id and reads again (`CANCEL_AND_REREAD`, which moves the record to `ENDING`); a
+    read that still answers `None` then halts (`HALT_ENTRY_UNKNOWN`), because replacing an order
+    that may have filled could buy twice. A cancel the bot asked for on a healthy order that then
+    reads `None` is simply proven gone."""
     if record.state is _S.SENDING:
         return _for_a_send_not_found(record, now, timing)
+    if record.state is _S.ENDING:
+        if record.reconstruction_tried:
+            return HeldEntryAction.HALT_ENTRY_UNKNOWN
+        return HeldEntryAction.END_NOTHING_FILLED
     if not record.reconstruction_tried:
         return HeldEntryAction.READ_TRADES_FIRST
-    return HeldEntryAction.HALT_ENTRY_UNKNOWN
+    return HeldEntryAction.CANCEL_AND_REREAD
 
 
 def _for_a_send_not_found(
@@ -177,49 +203,48 @@ def _for_a_send_not_found(
 
 def _for_status(
     record: HeldEntryRecord,
-    status: OrderStatus,
-    reported_executed: Decimal,
+    evidence: HeldEntryEvidence,
     now: datetime,
     timing: HeldEntryTiming,
 ) -> HeldEntryAction:
-    executed = max(record.executed, reported_executed)
+    status = evidence.status
     if status is OrderStatus.FILLED:
         return HeldEntryAction.FILL
     if status in (OrderStatus.NEW, OrderStatus.PARTIALLY_FILLED):
-        return _for_an_open_order(record, status, executed)
+        return _for_an_open_order(record, evidence)
     if status in (OrderStatus.CANCELED, OrderStatus.EXPIRED, OrderStatus.REJECTED):
-        return _for_an_ended_order(record, status, executed, now, timing)
+        return _for_an_ended_order(record, evidence, now, timing)
     return HeldEntryAction.KEEP
 
 
 def _for_an_open_order(
-    record: HeldEntryRecord, status: OrderStatus, executed: Decimal
+    record: HeldEntryRecord, evidence: HeldEntryEvidence
 ) -> HeldEntryAction:
+    """The order stands. While a cancel is pending the keeper books any growth of `executed` and
+    asks for the cancel again on its next beat (`BOOK_PARTIAL`, else `RETRY_CANCEL`)."""
+    grew = evidence.executed > record.executed
     if record.state is _S.ENDING:
-        return HeldEntryAction.RETRY_CANCEL
+        return HeldEntryAction.BOOK_PARTIAL if grew else HeldEntryAction.RETRY_CANCEL
     if record.state is _S.SENDING:
         return (
             HeldEntryAction.ADOPT_PARTIAL
-            if status is OrderStatus.PARTIALLY_FILLED
+            if evidence.status is OrderStatus.PARTIALLY_FILLED
             else HeldEntryAction.ADOPT_RESTING
         )
-    if executed > record.executed:
-        return HeldEntryAction.BOOK_PARTIAL
-    return HeldEntryAction.KEEP
+    return HeldEntryAction.BOOK_PARTIAL if grew else HeldEntryAction.KEEP
 
 
 def _for_an_ended_order(
     record: HeldEntryRecord,
-    status: OrderStatus,
-    executed: Decimal,
+    evidence: HeldEntryEvidence,
     now: datetime,
     timing: HeldEntryTiming,
 ) -> HeldEntryAction:
-    if executed > 0:
+    if max(record.executed, evidence.executed) > 0:
         return HeldEntryAction.HOLD_WHAT_FILLED
     if record.state is _S.ENDING:
         return HeldEntryAction.END_NOTHING_FILLED
-    if status is OrderStatus.CANCELED:
+    if evidence.status is OrderStatus.CANCELED:
         return HeldEntryAction.FALL_BACK_NOT_REPLACED
     return _replace_or_fall_back(record, now, timing)
 
@@ -227,11 +252,11 @@ def _for_an_ended_order(
 def _replace_or_fall_back(
     record: HeldEntryRecord, now: datetime, timing: HeldEntryTiming
 ) -> HeldEntryAction:
+    """D10: at most `max_replacements`, and at least `min_gap_between_placements` since the last
+    placement, which for the first order of the episode is its `sent_at`."""
     within_count = record.replacements < timing.max_replacements
-    gap_passed = (
-        record.placed_at is None
-        or now - record.placed_at >= timing.min_gap_between_placements
-    )
+    last_placement = record.placed_at or record.sent_at
+    gap_passed = now - last_placement >= timing.min_gap_between_placements
     if within_count and gap_passed:
         return HeldEntryAction.REPLACE
     return HeldEntryAction.FALL_BACK

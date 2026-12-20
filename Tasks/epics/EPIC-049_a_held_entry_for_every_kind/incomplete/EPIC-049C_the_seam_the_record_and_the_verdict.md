@@ -43,7 +43,7 @@ The port and the pure core of D4, D7, D9 (revised by review round 1), with the l
 
 ### 1.4 Scope
 - **In scope:**
-  - `src/modules/bots/contracts/held_entry_intent.py` (`HeldEntryIntent`), `held_entry_record.py` (`HeldEntryRecord`, `HeldEntryTiming`)
+  - `src/modules/bots/contracts/held_entry_intent.py` (`HeldEntryIntent`), `held_entry_record.py` (`HeldEntryRecord`, `HeldEntryTiming`), `held_entry_codec.py` (the kind-neutral codec of the record)
   - `src/modules/bots/domain/held_entry_fsm_matrix.py` (states, events, transitions), `held_entry_verdict.py` (`held_entry_verdict` and its evidence and action types)
   - `IBotKind.held_entry` (concrete, `None` by default)
   - `BotLifecycleEvent.ENTRY_FILLED` and the cells (`AWAITING_RANGE`, `entry_filled`) → `STARTING` and (`RECOVERING`, `entry_filled`) → `STARTING`
@@ -105,7 +105,7 @@ The port and the pure core of D4, D7, D9 (revised by review round 1), with the l
 | `src/modules/bots/contracts/i_bot_kind.py` | add `held_entry` (concrete, `None`) |
 | `src/modules/bots/domain/bot_lifecycle_fsm_matrix.py` | add `ENTRY_FILLED` and two cells; docstring |
 | `src/modules/bots/domain/grid/grid_runtime.py`, `application/kinds/grid/grid_runtime_codec.py` | `held_entry` field and its optional key |
-| `Docs/MODULES/bots/state-machines.md` | the generated table; the held-entry record's matrix is added under a new generated marker only if `render_bots_design_tables.py` is extended for it (otherwise the sentence "the held-entry matrix is read from `held_entry_fsm_matrix.py`" and the diagram are hand-written) |
+| `scripts/render_bots_design_tables.py`, `Docs/MODULES/bots/state-machines.md` | a `held-entry` generated block beside the lifecycle one, and the lifecycle table; the held-entry record's matrix is added under a new generated marker only if `render_bots_design_tables.py` is extended for it (otherwise the sentence "the held-entry matrix is read from `held_entry_fsm_matrix.py`" and the diagram are hand-written) |
 | `Docs/MODULES/bots/05-building-blocks.md` | the new parts, marked as built and unused until 049D |
 | tests | new and updated files of the plan |
 
@@ -131,3 +131,4 @@ Local note for the Windows PC: the unit `conftest.py` network block needs `socke
 - **A contradiction found and settled.** The decision's §5 said a `REJECTED` resting order falls back, while D20 (the owner's) and 049D's AC4 say it is replaced within the bound; the verdict follows D20 and the §5 row is corrected in the same pull request.
 - **Where `HeldEntryTiming.resend_after` comes from.** The domain cannot import the exchange constant; the default 10 s is pinned to `SIGNED_REQUEST_RECV_WINDOW_MS` + 5 s by a test, so the two cannot drift apart silently.
 - **Not changed.** No production code calls the port, the record or the verdict; `GridKind` does not override `held_entry`.
+- **Review round 1 of this pull request (2026-12-20), answered:** the 60 s gap counts from `sent_at` for the first order; `executed` has no default on status or stream evidence and contradictory evidence is refused; the `RESTING`/`None` row has its three steps (`READ_TRADES_FIRST`, then `CANCEL_AND_REREAD`, then `HALT_ENTRY_UNKNOWN` from `ENDING`); an open order that grew while `ENDING` is `BOOK_PARTIAL`; the held-entry matrix is a generated block in `state-machines.md`; `HeldEntryRecord` has the helpers the keeper advances it with (`acknowledged_at`, `read_none_after_window`, `reconstruction_done`). **For 049D's keeper:** carry out `CANCEL_AND_REREAD` as `cancel_asked` then a status read, set `reconstruction_done` only after the trades and holding showed nothing, and on `BOOK_PARTIAL` while `ENDING` book the growth and ask for the cancel again on the next beat.

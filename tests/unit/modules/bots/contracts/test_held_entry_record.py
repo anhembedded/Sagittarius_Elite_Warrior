@@ -99,3 +99,12 @@ def test_a_resend_keeps_the_id_and_starts_the_window_again() -> None:
 def test_an_answered_read_ends_the_unread_streak() -> None:
     assert _record().read_unread().read_unread().unread_reads == 2
     assert _record(unread_reads=5).read_answered().unread_reads == 0
+
+
+def test_the_helpers_the_keeper_advances_the_record_with() -> None:
+    later = NOW + timedelta(seconds=5)
+    resting = _record(unread_reads=3).acknowledged_at(later)
+    assert resting.state is HeldEntryState.RESTING
+    assert resting.placed_at == later and resting.unread_reads == 0
+    assert _record().read_none_after_window().none_reads_after_window == 1
+    assert _record().reconstruction_done().reconstruction_tried is True

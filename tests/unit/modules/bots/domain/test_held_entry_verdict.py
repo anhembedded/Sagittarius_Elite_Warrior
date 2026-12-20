@@ -22,6 +22,7 @@ from Sagittarius_Elite_Warrior.src.modules.bots.domain.held_entry_verdict import
     HeldEntryEvidence,
     duplicate_refused,
     held_entry_verdict,
+    no_such_order,
     status_read,
     stream_event,
     unread,
@@ -35,6 +36,7 @@ A = HeldEntryAction
 O = OrderStatus
 SENT = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 TIMING = HeldEntryTiming()
+ZERO = Decimal(0)
 QTY = Decimal("0.0100")
 HALF = Decimal("0.0050")
 
@@ -62,7 +64,7 @@ _ROWS: list[tuple[str, HeldEntryRecord, HeldEntryEvidence, float, A]] = [
     (
         "sending, read NEW: adopt, never resend",
         _record(S.SENDING),
-        status_read(O.NEW),
+        status_read(O.NEW, ZERO),
         1,
         A.ADOPT_RESTING,
     ),
@@ -83,28 +85,28 @@ _ROWS: list[tuple[str, HeldEntryRecord, HeldEntryEvidence, float, A]] = [
     (
         "sending, none inside the window: wait, never resend",
         _record(S.SENDING),
-        status_read(None),
+        no_such_order(),
         9.9,
         A.WAIT_FOR_WINDOW,
     ),
     (
         "sending, none at the window's edge: first read after it",
         _record(S.SENDING),
-        status_read(None),
+        no_such_order(),
         10,
         A.READ_AGAIN,
     ),
     (
         "sending, none after the window, second read: resend the same id",
         _record(S.SENDING, none_reads_after_window=1),
-        status_read(None),
+        no_such_order(),
         11,
         A.RESEND_SAME_ID,
     ),
     (
         "sending, none, resends spent: fall back",
         _record(S.SENDING, none_reads_after_window=1, resends=2),
-        status_read(None),
+        no_such_order(),
         11,
         A.FALL_BACK,
     ),
@@ -116,15 +118,42 @@ _ROWS: list[tuple[str, HeldEntryRecord, HeldEntryEvidence, float, A]] = [
         A.ADOPT_FIRST_ORDER,
     ),
     (
-        "sending, the order ended before it was heard: expired is replaced",
+        "sending, the order ended 3 s after the send: the 60 s gap counts from sent_at",
         _record(S.SENDING),
-        status_read(O.EXPIRED),
+        status_read(O.EXPIRED, ZERO),
         3,
+        A.FALL_BACK,
+    ),
+    (
+        "sending, the order ended 61 s after the send: replaced",
+        _record(S.SENDING),
+        status_read(O.EXPIRED, ZERO),
+        61,
         A.REPLACE,
     ),
+    (
+        "sending, CANCELED nothing executed: not asked by the bot, never replaced",
+        _record(S.SENDING),
+        status_read(O.CANCELED, ZERO),
+        3,
+        A.FALL_BACK_NOT_REPLACED,
+    ),
+    (
+        "sending, none, one resend made: resend again",
+        _record(S.SENDING, none_reads_after_window=1, resends=1),
+        no_such_order(),
+        11,
+        A.RESEND_SAME_ID,
+    ),
     # --- RESTING
-    ("resting, NEW: keep", _record(S.RESTING), status_read(O.NEW), 50, A.KEEP),
-    ("resting, stream NEW: keep", _record(S.RESTING), stream_event(O.NEW), 50, A.KEEP),
+    ("resting, NEW: keep", _record(S.RESTING), status_read(O.NEW, ZERO), 50, A.KEEP),
+    (
+        "resting, stream NEW: keep",
+        _record(S.RESTING),
+        stream_event(O.NEW, ZERO),
+        50,
+        A.KEEP,
+    ),
     (
         "resting, partial: book it",
         _record(S.RESTING),
@@ -142,51 +171,79 @@ _ROWS: list[tuple[str, HeldEntryRecord, HeldEntryEvidence, float, A]] = [
     (
         "resting, CANCELED nothing executed, the bot did not ask: never replaced (D20)",
         _record(S.RESTING),
-        status_read(O.CANCELED),
+        status_read(O.CANCELED, ZERO),
         50,
         A.FALL_BACK_NOT_REPLACED,
     ),
     (
         "resting, EXPIRED: replace within the bound",
         _record(S.RESTING, placed_at=SENT),
-        status_read(O.EXPIRED),
+        status_read(O.EXPIRED, ZERO),
         61,
         A.REPLACE,
     ),
     (
         "resting, REJECTED: replace within the bound (D20)",
         _record(S.RESTING, placed_at=SENT),
-        status_read(O.REJECTED),
+        status_read(O.REJECTED, ZERO),
         61,
         A.REPLACE,
     ),
     (
         "resting, EXPIRED inside the 60 s gap: fall back",
         _record(S.RESTING, placed_at=SENT),
-        status_read(O.EXPIRED),
+        status_read(O.EXPIRED, ZERO),
         59,
         A.FALL_BACK,
     ),
     (
         "resting, EXPIRED, two replacements made: fall back",
         _record(S.RESTING, replacements=2, placed_at=SENT),
-        status_read(O.EXPIRED),
+        status_read(O.EXPIRED, ZERO),
         200,
         A.FALL_BACK,
     ),
     (
         "resting, none: read the trades and the holding first",
         _record(S.RESTING),
-        status_read(None),
+        no_such_order(),
         5000,
         A.READ_TRADES_FIRST,
     ),
     (
-        "resting, none after the trades showed nothing: halt, entry unknown",
+        "resting, none after the trades showed nothing: cancel by id and read again",
         _record(S.RESTING, reconstruction_tried=True),
-        status_read(None),
+        no_such_order(),
+        5000,
+        A.CANCEL_AND_REREAD,
+    ),
+    (
+        "partial, none: the same road, trades first",
+        _record(S.PARTIAL, executed=HALF),
+        no_such_order(),
+        5000,
+        A.READ_TRADES_FIRST,
+    ),
+    (
+        "ending after a vanished order, still none: halt, entry unknown",
+        _record(S.ENDING, reconstruction_tried=True),
+        no_such_order(),
         5000,
         A.HALT_ENTRY_UNKNOWN,
+    ),
+    (
+        "resting, EXPIRED exactly 60 s after the placement: replaced",
+        _record(S.RESTING, placed_at=SENT),
+        status_read(O.EXPIRED, ZERO),
+        60,
+        A.REPLACE,
+    ),
+    (
+        "resting, EXPIRED, one replacement made: still replaced",
+        _record(S.RESTING, replacements=1, placed_at=SENT),
+        status_read(O.EXPIRED, ZERO),
+        200,
+        A.REPLACE,
     ),
     # --- PARTIAL
     (
@@ -235,14 +292,14 @@ _ROWS: list[tuple[str, HeldEntryRecord, HeldEntryEvidence, float, A]] = [
     (
         "ending, CANCELED nothing executed: ended by the bot's own cancel",
         _record(S.ENDING),
-        status_read(O.CANCELED),
+        status_read(O.CANCELED, ZERO),
         50,
         A.END_NOTHING_FILLED,
     ),
     (
         "ending, none: proven by the read, nothing filled",
         _record(S.ENDING),
-        status_read(None),
+        no_such_order(),
         50,
         A.END_NOTHING_FILLED,
     ),
@@ -263,16 +320,37 @@ _ROWS: list[tuple[str, HeldEntryRecord, HeldEntryEvidence, float, A]] = [
     (
         "ending, the order still open: ask for the cancel again",
         _record(S.ENDING),
-        status_read(O.NEW),
+        status_read(O.NEW, ZERO),
         50,
         A.RETRY_CANCEL,
     ),
     (
-        "ending, still partly filled and open: ask for the cancel again",
+        "ending, the open order grew: book it",
         _record(S.ENDING),
         status_read(O.PARTIALLY_FILLED, HALF),
         50,
+        A.BOOK_PARTIAL,
+    ),
+    (
+        "ending, still partly filled, nothing new: ask for the cancel again",
+        _record(S.ENDING, executed=HALF),
+        status_read(O.PARTIALLY_FILLED, HALF),
+        50,
         A.RETRY_CANCEL,
+    ),
+    (
+        "ending, EXPIRED nothing executed: ended",
+        _record(S.ENDING),
+        status_read(O.EXPIRED, ZERO),
+        50,
+        A.END_NOTHING_FILLED,
+    ),
+    (
+        "ending, REJECTED nothing executed: ended",
+        _record(S.ENDING),
+        status_read(O.REJECTED, ZERO),
+        50,
+        A.END_NOTHING_FILLED,
     ),
     # What an unread answer does (D9c, D23)
     ("unread, first: keep", _record(S.RESTING), unread(), 50, A.KEEP),
@@ -302,7 +380,7 @@ _ROWS: list[tuple[str, HeldEntryRecord, HeldEntryEvidence, float, A]] = [
     (
         "an UNKNOWN status acts on nothing",
         _record(S.RESTING),
-        status_read(O.UNKNOWN),
+        status_read(O.UNKNOWN, ZERO),
         50,
         A.KEEP,
     ),
@@ -326,13 +404,22 @@ def test_every_row_of_the_table(
     assert held_entry_verdict(record, evidence, _at(seconds), TIMING) is expected
 
 
+def _read(status: OrderStatus | None) -> HeldEntryEvidence:
+    """The evidence a status read gives, with the quantity that status implies."""
+    if status is None:
+        return no_such_order()
+    return status_read(
+        status, QTY if status in (O.FILLED, O.PARTIALLY_FILLED) else ZERO
+    )
+
+
 @pytest.mark.parametrize("state", [S.FILLED, S.ENDED])
 @pytest.mark.parametrize("status", [None, O.NEW, O.FILLED, O.CANCELED, O.EXPIRED])
 def test_a_terminal_record_is_never_acted_on_again(
     state: S, status: OrderStatus | None
 ) -> None:
     record = _record(state)
-    assert held_entry_verdict(record, status_read(status), _at(500), TIMING) is A.KEEP
+    assert held_entry_verdict(record, _read(status), _at(500), TIMING) is A.KEEP
 
 
 _ACTS = {
@@ -366,7 +453,7 @@ def test_unread_never_places_cancels_replaces_fills_or_falls_back(
 @pytest.mark.parametrize("seconds", [0, 1, 5, 9.99])
 def test_no_resend_before_the_window_whatever_the_reads(seconds: float) -> None:
     record = _record(S.SENDING, none_reads_after_window=5)
-    action = held_entry_verdict(record, status_read(None), _at(seconds), TIMING)
+    action = held_entry_verdict(record, no_such_order(), _at(seconds), TIMING)
     assert action is A.WAIT_FOR_WINDOW
 
 
@@ -377,3 +464,25 @@ def test_an_ended_orders_id_is_never_resent(status: OrderStatus) -> None:
         record, status_read(status, QTY if status is O.FILLED else 0), _at(500), TIMING
     )
     assert action is not A.RESEND_SAME_ID
+
+
+@pytest.mark.parametrize(
+    ("status", "executed"),
+    [
+        (O.PARTIALLY_FILLED, ZERO),
+        (O.FILLED, ZERO),
+        (O.NEW, HALF),
+    ],
+)
+def test_evidence_that_contradicts_itself_is_refused(
+    status: OrderStatus, executed: Decimal
+) -> None:
+    """A caller that omits the quantity cannot turn a partial fill into a replacement."""
+    with pytest.raises(ValueError):
+        status_read(status, executed)
+
+
+def test_a_partly_filled_order_that_expires_is_held_not_replaced() -> None:
+    record = _record(S.RESTING, placed_at=SENT)
+    action = held_entry_verdict(record, status_read(O.EXPIRED, HALF), _at(500), TIMING)
+    assert action is A.HOLD_WHAT_FILLED

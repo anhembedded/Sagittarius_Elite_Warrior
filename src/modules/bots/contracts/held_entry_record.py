@@ -124,6 +124,20 @@ class HeldEntryRecord:
         """A read that was answered ends the unread streak."""
         return replace(self, unread_reads=0)
 
+    def acknowledged_at(self, now: datetime) -> HeldEntryRecord:
+        """The exchange holds the order: `RESTING`, placed `now`, the unread streak over."""
+        return replace(
+            self.moved(HeldEntryEvent.ACKNOWLEDGED), placed_at=now, unread_reads=0
+        )
+
+    def read_none_after_window(self) -> HeldEntryRecord:
+        """One more status read, after the resend window, that found no such order."""
+        return replace(self, none_reads_after_window=self.none_reads_after_window + 1)
+
+    def reconstruction_done(self) -> HeldEntryRecord:
+        """The order's trades and the holding were read and showed nothing."""
+        return replace(self, reconstruction_tried=True)
+
     def resent(self, now: datetime) -> HeldEntryRecord:
         """The same id sent again: the window starts over."""
         return replace(
