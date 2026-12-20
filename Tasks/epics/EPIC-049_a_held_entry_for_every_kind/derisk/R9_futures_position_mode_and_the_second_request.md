@@ -1,0 +1,11 @@
+# R9 — Futures: what does the `-4061` position-mode mismatch look like, and what does an unknown id cost?
+
+- **Question:** F3 and D5 assume a Futures entry carries the right `positionSide` and that a mismatch is refused with `-4061`; `FuturesTradingClient.find_order` makes a second request for an unknown id. Does the order test endpoint (R1's no-order check) show the mismatch, and what do the two reads answer?
+- **What was run:** 2026-12-20, Futures testnet, the account in **one-way** mode (`GET /fapi/v1/positionSide/dual` -> `dualSidePosition: false`). `POST /fapi/v1/order/test` with `positionSide=LONG`, `SHORT` and `BOTH`; then a **real** `LIMIT GTC` `BUY` ETHUSDT 0.05 at 0.9 x the market with `positionSide=LONG` and with `BOTH` (testnet; the accepted one was cancelled at once). Then `GET /fapi/v1/order` and `GET /fapi/v1/algoOrder` for an unknown id (R3). The account's mode was **not** switched to hedge (a setting).
+- **Result:**
+  - `order/test`: **200 for all three** `positionSide` values: it validated the mismatch as fine.
+  - Real order, `positionSide=LONG` in one-way mode: **400 `-4061 Order's position side does not match user's setting.`** No order was created.
+  - Real order, `positionSide=BOTH` in one-way mode: 200, `NEW`, then `CANCELED` by our cancel (status read `CANCELED`).
+  - Unknown id: both the regular read and the algo read answer **400 `-2013`**; the weight is not measurable (R3).
+- **Verdict:** **Confirmed** for `-4061` on a real send. A limit of the dry run, not a change to the record: the order test endpoint does **not** catch a position-mode mismatch, so R1-style validation cannot prove the position mode. Hedge mode was not exercised (unverified).
+- **What it does to the decision:** D5's Futures rows and F3 stand. For 049F: the entry's `positionSide` must come from the account's mode as `position_mode_memory` already does for orders (a mismatch is learned from the real refusal); **`IOrderSubmission.validate` must not be read as a position-mode check**, and a held entry that is refused with `-4061` is handled as a refused send (D12's fall-back, with the mode memory forgotten, as the existing code does). Does not change a decision row that Spot slice 049D–049E depends on.

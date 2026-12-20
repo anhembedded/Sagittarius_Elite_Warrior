@@ -22,7 +22,7 @@ gantt
     Phase 0 exit check                    :milestone, m0, after g0, 0d
 
     section Phase 1 - the probe
-    049B probe on the exchange            :         b1, after g0, 5d
+    049B probe on the exchange            :done,    b1, 2026-12-20, 1d
     Phase 1 exit check                    :milestone, m1, after b1, 0d
 
     section Phase 2 - the Spot slice
@@ -45,7 +45,7 @@ gantt
 | Id | Sub-task | Branch / PR | Risk | Status | Target / Merged |
 | :--- | :--- | :--- | :-: | :--- | :--- |
 | EPIC-049A | [the design](incomplete/EPIC-049A_the_design_of_a_held_entry.md) | `claude/design-exchange-held-entry` | 🟢 | 🟡 Active | 2026-12-20 |
-| EPIC-049B | [the probe](incomplete/EPIC-049B_the_probe_on_the_exchange.md) | — | 🟡 | 🔵 Planned | — |
+| EPIC-049B | [the probe](incomplete/EPIC-049B_the_probe_on_the_exchange.md) | `claude/epic-049b-probe` | 🟡 | 🟡 Active (ran; PR open) | 2026-12-20 |
 | EPIC-049C | [seam, record, verdict](incomplete/EPIC-049C_the_seam_the_record_and_the_verdict.md) | — | 🟡 | 🔵 Planned | — |
 | EPIC-049D | [Spot arms and checks](incomplete/EPIC-049D_a_spot_grid_holds_its_entry.md) | — | 🔴 | 🔵 Planned | — |
 | EPIC-049E | [fill, restart, stop](incomplete/EPIC-049E_the_fill_the_restart_and_the_stop.md) | — | 🔴 | 🔵 Planned | — |
@@ -60,6 +60,7 @@ gantt
 | Date | Item | Event & Outcome |
 | :--- | :--- | :--- |
 | 2026-12-20 | 049A | Epic scaffolded; decision record, learning page 008 and task contracts written; pull request open for review. |
+| 2026-12-20 | 049B | Ten probe rows ran on the testnets; verdicts in `derisk/`; the decision record gained §1a, no row overturned. |
 
 ---
 
@@ -69,4 +70,4 @@ gantt
 | :--- | :--- | :--- | :--- |
 | Owner confirms the Spot slice that places orders (O5b, asked after the probe's verdicts) | 049D–049H | Owner | 🟡 Open |
 | O5b after the probe (O1b, O5 = B, O6, O7 answered 2026-12-20): may the Spot slice that places orders be built | 049D; 049D–049H | Owner | 🟡 Open |
-| Testnet keys (the owner will create them, O4 answered 2026-12-20) | 049B and every slice that proves a fill | Owner creates and enrols the keys, then tells the author session | 🟡 Open |
+| Testnet keys (O4 answered 2026-12-20) | 049B and every slice that proves a fill | The owner enrolled them in `.env`; the probe used them | ✅ Closed |
