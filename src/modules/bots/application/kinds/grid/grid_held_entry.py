@@ -82,6 +82,8 @@ logger = logging.getLogger("App.Bots.HeldEntry")
 #: What of the executed quantity must be booked before a ladder is laid over it (a Spot buy's
 #: fee in base is at most 0.1 %).
 _BOOKED_AT_LEAST = Decimal("0.99")
+#: The most often the order history is asked for a fill the run has not counted.
+_BOOK_EVERY_SECONDS = 5.0
 
 
 class GridHeldEntryHost(IHeldEntryHost):
@@ -163,6 +165,7 @@ class GridHeldEntry:
         self._keeper: HeldEntryKeeper | None = None
         self._opening_fills = OpeningFillsBooking(context)
         self._on_ladder_laid: Callable[[], None] = lambda: None
+        self._booked_at: float | None = None
 
     @property
     def blocks_the_sampled_gate(self) -> bool:
@@ -267,21 +270,31 @@ class GridHeldEntry:
     def _fill_is_booked(self, record: HeldEntryRecord) -> bool:
         """The exchange says the order filled, but the run has to have counted it before a ladder
         is sized to the holding: a ladder laid over an unbooked fill would be sized to the whole
-        capital again. The history is asked now; the stream may already have reported it. A Spot
+        capital again. The stream may already have reported it; else the history is asked, at most
+        once per `_BOOK_EVERY_SECONDS` (a busy price feed must not become a burst of reads). A Spot
         buy pays its fee in base (at most 0.1 %), so what was booked is judged against 99 % of the
-        executed quantity, and a holding of zero never passes."""
-        self._opening_fills.book()
-        booked = self._context.state.runtime.inventory
-        if booked > 0 and booked >= record.executed * _BOOKED_AT_LEAST:
+        executed quantity, and a holding of zero never passes (a held entry is a long Spot or
+        position entry, whose inventory is positive)."""
+        if self._counted(record):
             return True
-        logger.info(
-            "Bot %s: the held entry filled %s but the run has booked %s; the ladder waits for "
-            "the fill [opening-fills]",
-            self._context.state.bot_id,
-            record.executed,
-            booked,
-        )
+        now = self._context.monotonic.seconds()
+        if self._booked_at is None or now - self._booked_at >= _BOOK_EVERY_SECONDS:
+            self._booked_at = now
+            self._opening_fills.book()
+            if self._counted(record):
+                return True
+            logger.info(
+                "Bot %s: the held entry filled %s but the run has booked %s; the ladder waits "
+                "for the fill [opening-fills]",
+                self._context.state.bot_id,
+                record.executed,
+                self._context.state.runtime.inventory,
+            )
         return False
+
+    def _counted(self, record: HeldEntryRecord) -> bool:
+        booked = self._context.state.runtime.inventory
+        return booked > 0 and booked >= record.executed * _BOOKED_AT_LEAST
 
     def _settle_at_the_book_price(self) -> None:
         """After the keeper acted: if it just learned the fill, use the book price now."""
