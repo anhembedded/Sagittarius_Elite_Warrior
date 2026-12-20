@@ -803,6 +803,7 @@
 ["", "[link-ssh] the close did not finish cleanly"],
 ["s", "[link-supervisor] the first reads failed: ", ""],
 ["", "[link-supervisor] the supervisor failed on an unforeseen error"],
+["ssss", "[live-chart] ", " ", " gap detected (", " -> ", "); reloading history [chart-gap]"],
 ["sss", "[live-chart] ", " at ", " is not served: ", ""],
 ["sss", "[live-chart] ", " dropped in ", " (", ")"],
 ["ssss", "[live-chart] ", ": ", " -> ", " on ", ""],

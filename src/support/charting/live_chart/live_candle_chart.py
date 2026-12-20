@@ -1,19 +1,6 @@
-"""`EPIC-029` ADR D15 — one `ChartCard` loaded and kept live: what a desk's
-chart and a bot's chart share.
-
-@details It shows one symbol at one timeframe, reads its stored history
-through `LiveChartCoordinator`, and, once `go_live()`, syncs and streams
-under the chart's own owner. A subclass decides where live candles come
-from (it calls `apply_candle` on the Qt thread) and adds what it draws over
-the candles through three hooks: `_on_symbol_shown`, `_on_history_drawn`,
-`_on_candle_drawn`. The desk adds its fills, its armed strategy's lines and
-its last price (`DeskChart`); the bot adds its overlay (`BotChart`).
-
-Opening a chart reads local history only; `go_live` asks for the stream
-(`BUG-107`: opening a screen is not a request to go on the network). The
-history arrives through a Qt signal, so the chart widget is touched only on
-the Qt thread (`BUG-031`).
-"""
+"""`EPIC-029` ADR D15 — one `ChartCard` loaded and kept live: shared by `DeskChart`,
+`MarketChart`, and `BotChart`. Opens on stored history (`BUG-107`); `go_live()` syncs
+and streams under the chart's own owner. Results arrive on Qt signals (`BUG-031`)."""
 
 from __future__ import annotations
 
@@ -27,6 +14,9 @@ from Sagittarius_Elite_Warrior.src.support.charting.chart_card.kline_mapping imp
     map_klines,
     map_volume,
 )
+from Sagittarius_Elite_Warrior.src.support.charting.live_chart.candle_gap_watch import (
+    CandleGapWatch,
+)
 from Sagittarius_Elite_Warrior.src.support.charting.live_chart.chart_failure_notice import (
     ChartFailureChannel,
 )
@@ -35,9 +25,6 @@ from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_candle_drawi
 )
 from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_callbacks import (
     LiveChartCallbacks,
-)
-from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_coordinator import (
-    LiveChartCoordinator,
 )
 from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_fsm_matrix import (
     COMMAND_EVENT,
@@ -48,6 +35,7 @@ from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_fsm_ma
     next_state,
 )
 from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_opening import (
+    build_coordinator,
     opening_interval,
 )
 from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_ports import (
@@ -102,6 +90,7 @@ class LiveCandleChart(QObject):
         self._state = LiveChartState.HISTORY
         self._error = ""
         self._last_update: float | None = None
+        self._gap_watch = CandleGapWatch()
         self._token = CancellationToken()
         #: A first window was asked for and has not settled yet.
         self._pending = False
@@ -115,9 +104,8 @@ class LiveCandleChart(QObject):
             self,
         )
         self._older.logged.connect(self.logged)
-        self._coordinator = LiveChartCoordinator(
-            ports.thread_manager,
-            ports.feed,
+        self._coordinator = build_coordinator(
+            ports,
             LiveChartCallbacks(
                 history_ready=self._history.emit,
                 load_finished=self._load_settled.emit,
@@ -128,7 +116,6 @@ class LiveCandleChart(QObject):
                 older_failed=self._older.deliver_failed,
                 log=self._worker_said.emit,
             ),
-            ports.stream_owner,
         )
         self._worker_said.connect(self._on_worker_said)
         self._history.connect(self._on_history)
@@ -193,6 +180,7 @@ class LiveCandleChart(QObject):
         if symbol == self._symbol:
             return
         self._symbol = symbol
+        self._gap_watch.reset()
         self._chart.set_symbol_title(symbol)
         self._on_symbol_shown(symbol)
         self._restart()
@@ -261,8 +249,16 @@ class LiveCandleChart(QObject):
         closing a bar or updating the forming one. Call on the Qt thread."""
         if candle.symbol != self._symbol or candle.interval != self._interval:
             return
+        if (
+            self._live
+            and not self._pending
+            and self._gap_watch.needs_reload(candle, self._symbol, self._interval)
+        ):
+            self._restart()
+            return
         self._last_update = self._clock()
         draw_live_candle(self._chart, candle)
+        self._gap_watch.note_drawn(candle)
         self._on_candle_drawn(candle)
 
     def draw_history(self, klines: Sequence[MarketData]) -> None:
@@ -314,9 +310,7 @@ class LiveCandleChart(QObject):
         )
 
     def _dispatch(self, event: LiveChartEvent, reason: str = "") -> bool:
-        """Moves the live state by `event`; `False` when the table declares no
-        move from here, so a report on its way when the user cancelled moves
-        nothing."""
+        """Moves the live state by `event`; `False` when no transition applies."""
         target = next_state(self._state, event)
         if target is None:
             logger.debug(
@@ -375,6 +369,7 @@ class LiveCandleChart(QObject):
     def _on_timeframe_changed(self, timeframe: str) -> None:
         if timeframe != self._interval:
             self._interval = timeframe
+            self._gap_watch.reset()
             if self._symbol:
                 self._restart()
 
@@ -395,5 +390,6 @@ class LiveCandleChart(QObject):
     ) -> None:
         self._chart.render_historical_data(candles)
         self._chart.render_historical_volume(volume)
+        self._gap_watch.note_history(klines)
         self._older.note_drawn(klines)
         self._on_history_drawn(klines)

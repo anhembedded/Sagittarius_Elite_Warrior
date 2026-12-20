@@ -8,11 +8,26 @@ from Sagittarius_Elite_Warrior.src.core.vo.market_timeframes import (
     timeframe_or_fallback,
 )
 from Sagittarius_Elite_Warrior.src.support.charting.chart_card import ChartCard
+from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_callbacks import (
+    LiveChartCallbacks,
+)
+from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_coordinator import (
+    LiveChartCoordinator,
+)
 from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_ports import (
     LiveChartPorts,
 )
 
 logger = logging.getLogger("App.LiveCandleChart")
+
+
+def build_coordinator(
+    ports: LiveChartPorts, callbacks: LiveChartCallbacks
+) -> LiveChartCoordinator:
+    """Constructs the worker-thread coordinator for one `LiveCandleChart`."""
+    return LiveChartCoordinator(
+        ports.thread_manager, ports.feed, callbacks, ports.stream_owner
+    )
 
 
 def opening_interval(chart: ChartCard, ports: LiveChartPorts) -> str:

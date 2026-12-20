@@ -42,20 +42,33 @@ The desktop log at `2026-12-20 22:33:41 VN` (`15:33:41 UTC`) showed the initial 
 ```
 
 ## Root cause
-At commit `87ec9a599` (suspected / partial mechanism verified; full gap-recovery design not yet written):
+At commit `e12743d7f` (verified mechanism):
 
 1. All candlestick views share one controller: `MarketChart(LiveCandleChart)` (`src/modules/trading/ui/market/market_chart.py:108`), `DeskChart(LiveCandleChart)` (`src/modules/trading/ui/desk/desk_screen/desk_chart.py:72`), and `BotChart(LiveCandleChart)` (`src/modules/bots/ui/chart/bot_chart.py:62`). Only backtesting statistical widgets (`_drawdown_chart_widget.py`, `_monte_carlo_drawdown_histogram_widget.py`, `_monte_carlo_spaghetti_chart_widget.py`, `_report_comparison_chart_widget.py`) are separate non-candlestick widgets.
 2. On the VPS Bots tab, `HostCandleFeed.sync()` (`src/shell/vps_link/host_candle_feed.py:66-74`) is intentionally a no-op (the desktop never fetches Binance directly; it reads the host's closed-candle shard).
 3. `LiveCandleChart.apply_candle` delegates straight to `draw_live_candle` (`src/support/charting/live_chart/live_candle_drawing.py:10`) without checking whether the incoming candle's `open_time` skips one or more intervals past the last rendered candle. Once a candle is skipped (because of sleep, link reconnect, or a stale initial snapshot), the gap remains permanently until a manual reload or timeframe switch.
 
 ## Fix
-Not yet applied (tracked separately from PR #801 / `BUG-285`).
+- Added `src/support/charting/live_chart/candle_gap_watch.py` (`CandleGapWatch`) to track the last rendered candle's `open_time` and detect when an incoming live candle skips more than one interval ahead (`candle.open_time - last > interval`).
+  - Reloads at most once per skipped bar (`_reloaded_for`) so an upstream outage or unflushed shard never triggers a reload storm.
+  - Resets `_last_open_time` on history renders and resets both `_last_open_time` and the guard when symbol or timeframe changes.
+- Wired `CandleGapWatch` into `src/support/charting/live_chart/live_candle_chart.py` (`LiveCandleChart`), the single shared base class for `MarketChart`, `DeskChart`, and `BotChart` (both local Bots and VPS Bots via `HostCandleFeed`).
+  - In `apply_candle`, when live and not already reloading (`self._live and not self._pending`), a detected gap logs `[chart-gap]` at `INFO`, calls `self._restart()` to reload history and re-establish the stream, and returns early instead of drawing a gapped bar.
+- Regenerated `src/support/log_view/template_catalogue.json` via `scripts/render_log_templates.py --write` for the `[chart-gap]` log template.
 
 ## Regression test
-Pending.
+- `tests/unit/support/charting/live_chart/test_live_candle_chart_gap.py`:
+  - `test_a_live_candle_that_skips_an_interval_reloads_history_instead_of_leaving_a_gap` — failed before the fix (`AssertionError: assert 2 == (2 + 1)`); passes after with `[chart-gap]`, reload to 4 candles, and return to `LIVE`.
+  - `test_a_consecutive_live_candle_does_not_reload_history` — confirms exact next bar does not trigger reload.
+  - `test_a_persistent_gap_reloads_only_once_per_skipped_candle` — confirms a second tick for the same skipped bar does not loop reloads.
+  - `test_a_gap_on_a_chart_at_rest_does_not_trigger_reload` — confirms a chart in `HISTORY` never reloads on incoming ticks.
 
 ## Verification
-Not run.
+- Red before fix: `pytest --noconftest tests/unit/support/charting/live_chart/test_live_candle_chart_gap.py -q` → `2 failed, 2 passed` (`assert 2 == (2 + 1)`).
+- Positive log proof captured via `--log-cli-level=INFO` (`[chart-gap]` → `LOAD_RESTARTED` → `loaded 4 candles` → `LIVE`).
+- `ruff check` & `ruff format --check` on the 3 Python files → passed.
+- Green after fix: `pytest --noconftest tests/unit/support/charting/live_chart/ tests/unit/support/log_view/test_the_log_template_catalogue_is_current.py -q` → `123 passed in 13.79s`.
+- Pending: independent review, PR and GitHub Actions `ci-local.ps1 -Full`.
 
 ## Suggested next steps
 1. Fix in the shared `LiveCandleChart` layer (`src/support/charting/live_chart/`) so Market, Desk, Bots, and VPS Bots all benefit from a single mechanism.
