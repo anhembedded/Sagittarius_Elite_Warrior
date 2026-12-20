@@ -20,6 +20,9 @@ from decimal import Decimal
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.orders.bot_identity import (
     BotIdentity,
 )
+from Sagittarius_Elite_Warrior.src.modules.trading.contracts.client_order_id import (
+    ClientOrderId,
+)
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.order_purpose import (
     OrderPurpose,
 )
@@ -46,8 +49,10 @@ class BotOrderRequests:
         quantity: Decimal,
         *,
         reduce_only: bool = False,
+        saved_id: str | None = None,
     ) -> OrderRequest:
-        """A placement: a LIMIT GTC order at `price`."""
+        """A placement: a LIMIT GTC order at `price`; a `saved_id` is the client id the caller
+        recorded before sending (`EPIC-049D`), else trading generates one."""
         return self._request(
             side,
             OrderType.LIMIT,
@@ -55,6 +60,7 @@ class BotOrderRequests:
             price,
             TimeInForce.GTC,
             reduce_only=reduce_only,
+            client_order_id=ClientOrderId(saved_id) if saved_id else None,
         )
 
     def market(
@@ -108,6 +114,7 @@ class BotOrderRequests:
         *,
         reduce_only: bool = False,
         purpose: OrderPurpose = OrderPurpose.ENTRY,
+        client_order_id: ClientOrderId | None = None,
     ) -> OrderRequest:
         return OrderRequest(
             symbol=self._identity.symbol,
@@ -120,4 +127,5 @@ class BotOrderRequests:
             owner_id=self._identity.owner_id,
             time_in_force=time_in_force,
             client_order_tag=self._identity.tag,
+            client_order_id=client_order_id,
         )

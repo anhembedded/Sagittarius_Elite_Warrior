@@ -159,11 +159,14 @@ class BotOrderGateway:
         quantity: Decimal,
         *,
         reduce_only: bool = False,
+        saved_id: str | None = None,
     ) -> OrderOutcome:
         """A LIMIT GTC order at `price`; `reduce_only` on a position venue's exits
-        (`EPIC-039H`, `IOrderFlags`)."""
+        (`EPIC-039H`, `IOrderFlags`). A `saved_id` is the client id the caller recorded first."""
         return self._submit_paced(
-            self._requests.limit(side, price, quantity, reduce_only=reduce_only)
+            self._requests.limit(
+                side, price, quantity, reduce_only=reduce_only, saved_id=saved_id
+            )
         )
 
     def market_buy(self, quote: Decimal, reference_price: Decimal) -> OrderOutcome:

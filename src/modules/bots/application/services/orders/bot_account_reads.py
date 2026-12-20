@@ -25,6 +25,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.services.orders.bot_
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.risk.bounded_age_reading import (
     BoundedAgeReading,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_held_entry_exchange import (
+    OrderReading,
+    ReadKind,
+)
 from Sagittarius_Elite_Warrior.src.modules.trading.contracts.client_order_id import (
     tag_of,
 )
@@ -73,6 +77,17 @@ class BotAccountReads:
         for held in status.holdings:
             if held.asset == asset:
                 return held.free + held.locked
+        return Decimal(0)
+
+    def free_holding(self, asset: str) -> Decimal | None:
+        """What of `asset` the account can spend now (its free amount, not what other orders lock),
+        or `None` when the venue did not report holdings (`EPIC-049D`: a held entry's balance)."""
+        status = self._ports.account_snapshot.check_connection()
+        if status.holdings is None:
+            return None
+        for held in status.holdings:
+            if held.asset == asset:
+                return held.free
         return Decimal(0)
 
     def position(self) -> Decimal | None:
@@ -179,6 +194,26 @@ class BotAccountReads:
             )
             return None
         return None if order is None else order.status
+
+    def read_order(self, client_order_id: str) -> OrderReading:
+        """One of the bot's orders read by client id, as the exchange holds it now, with the
+        quantity executed (`EPIC-049D`). Unlike `order_status`, "the exchange holds no such order"
+        and "it could not be asked" are different answers: a read the weight gate refused, an
+        error or a lost answer is `UNREAD`, never `ABSENT` (decision §5, D9c)."""
+        try:
+            order = self._ports.account_activity.find_order(
+                self._identity.symbol, client_order_id
+            )
+        except Exception:  # converted at this seam: an unread order is `UNREAD`
+            logger.exception(
+                "Bot %s: the order %s could not be read [held-entry-unread]",
+                self._identity.tag,
+                client_order_id,
+            )
+            return OrderReading(ReadKind.UNREAD)
+        if order is None:
+            return OrderReading(ReadKind.ABSENT)
+        return OrderReading(ReadKind.FOUND, order.status, order.executed_quantity)
 
     def _tagged(self, priority: RequestPriority) -> tuple[Order, ...]:
         return tuple(
