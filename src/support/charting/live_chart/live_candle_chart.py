@@ -107,14 +107,14 @@ class LiveCandleChart(QObject):
         self._coordinator = build_coordinator(
             ports,
             LiveChartCallbacks(
-                self._history.emit,
-                self._load_settled.emit,
-                self._stream_opened.emit,
-                self._stream_lost.emit,
-                self._load_lost.emit,
-                self._older.deliver_ready,
-                self._older.deliver_failed,
-                self._worker_said.emit,
+                history_ready=self._history.emit,
+                load_finished=self._load_settled.emit,
+                stream_started=self._stream_opened.emit,
+                stream_failed=self._stream_lost.emit,
+                load_failed=self._load_lost.emit,
+                older_ready=self._older.deliver_ready,
+                older_failed=self._older.deliver_failed,
+                log=self._worker_said.emit,
             ),
         )
         self._worker_said.connect(self._on_worker_said)
