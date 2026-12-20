@@ -46,7 +46,7 @@ No verdict overturns a row of the decision record; the following refine it and a
 5. **049D check (R4):** the Spot testnet's REST listen-key call is gone (410); how the application's stream connects to the testnet is checked before the order-placing slice.
 6. **F5 / D11 (R10):** the application-side restart run needs the held entry to exist: it is part of 049E's testnet check.
 
-**Not proven by this probe:** the owner's mainnet account accepting the order (nothing was sent to mainnet); Futures' status-read weight; hedge mode; Futures partial fills and the cancel race on Futures; the owner's own cancel in Binance's screen; a cancelled order's retention beyond about six minutes; the cross-margin lock.
+**Not proven by this probe:** a partial fill racing a cancel (R6 produced only whole fills; 049E tests it); the owner's mainnet account accepting the order (nothing was sent to mainnet); Futures' status-read weight; hedge mode; Futures partial fills and the cancel race on Futures; the owner's own cancel in Binance's screen; a cancelled order's retention beyond about six minutes; the cross-margin lock.
 
 <!--
 Each experiment is its own R{n}_{slug}.md beside this file, in the format of `.claude/templates/derisk.md`, written when it runs. Spike code stays outside the repository or in a fenced block of the experiment file.
