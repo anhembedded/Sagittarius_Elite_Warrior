@@ -126,7 +126,7 @@ def vps_arrangement(tab: IVpsTab) -> Callable[[BotsView], None]:
         follow_host_line(view)
         view.show_host_line(tab.host_line)
         view.model.set_add_to_vps_unavailable(NO_ADD_TO_VPS_HERE)
-        view.model.set_start_with_edits_unavailable(NO_SAVE_AND_START_HERE)
+        view.model.start_with_edits_unavailable = NO_SAVE_AND_START_HERE
         FirstShown(view, lambda: _opened(tab, view))
 
     return arrange

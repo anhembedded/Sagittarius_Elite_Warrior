@@ -112,7 +112,7 @@ def test_the_vps_tab_labels_start_without_save_and_start() -> None:
 def test_detail_effects_disables_start_on_unsaved_edits_in_the_vps_tab() -> None:
     """`BUG-284`: Start disables with the VPS reason while edits exist and re-enables once saved."""
     model = BotsViewModel()
-    model.set_start_with_edits_unavailable(NO_SAVE_AND_START_HERE)
+    model.start_with_edits_unavailable = NO_SAVE_AND_START_HERE
     detail = SimpleNamespace(
         facts=None,
         ladder=None,
@@ -153,7 +153,7 @@ def test_start_with_unsaved_edits_refuses_before_asking_for_real_money() -> None
     bot = SimpleNamespace(bot_id="b-1", name="MAIN_NET_ETH")
     model = BotsViewModel()
     model.selected = bot  # type: ignore[assignment]
-    model.set_start_with_edits_unavailable(NO_SAVE_AND_START_HERE)
+    model.start_with_edits_unavailable = NO_SAVE_AND_START_HERE
     dialogs = Mock()
     failures = Mock()
     presenter = BotsPresenter.__new__(BotsPresenter)
