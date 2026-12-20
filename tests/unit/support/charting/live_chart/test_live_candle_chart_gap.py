@@ -7,6 +7,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from Sagittarius_Elite_Warrior.src.core.vo.market_data import MarketData
+from Sagittarius_Elite_Warrior.src.support.charting.live_chart.candle_gap_watch import (
+    CandleGapWatch,
+)
 from Sagittarius_Elite_Warrior.src.support.charting.live_chart.live_chart_fsm_matrix import (
     LiveChartCommand,
     LiveChartState,
@@ -101,3 +104,34 @@ def test_a_gap_on_a_chart_at_rest_does_not_trigger_reload(qapp) -> None:
     chart.apply_candle(_minute(3, is_closed=False))
 
     assert feed.calls.count("history") == history_calls
+
+
+def test_monthly_candle_across_a_31_day_month_is_not_a_gap() -> None:
+    watch = CandleGapWatch()
+    jan = _minute(0).__class__(
+        **{
+            **_minute(0).__dict__,
+            "interval": "1M",
+            "open_time": datetime(2026, 1, 1, 0, 0, tzinfo=UTC),
+            "close_time": datetime(2026, 1, 31, 23, 59, 59, 999000, tzinfo=UTC),
+        }
+    )
+    feb = _minute(0).__class__(
+        **{
+            **_minute(0).__dict__,
+            "interval": "1M",
+            "open_time": datetime(2026, 2, 1, 0, 0, tzinfo=UTC),
+            "close_time": datetime(2026, 2, 28, 23, 59, 59, 999000, tzinfo=UTC),
+        }
+    )
+    mar = _minute(0).__class__(
+        **{
+            **_minute(0).__dict__,
+            "interval": "1M",
+            "open_time": datetime(2026, 3, 1, 0, 0, tzinfo=UTC),
+            "close_time": datetime(2026, 3, 31, 23, 59, 59, 999000, tzinfo=UTC),
+        }
+    )
+    watch.note_history((jan,))
+    assert watch.needs_reload(feb, "ETHUSDT", "1M") is False
+    assert watch.needs_reload(mar, "ETHUSDT", "1M") is True

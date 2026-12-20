@@ -42,7 +42,7 @@ The desktop log at `2026-12-20 22:33:41 VN` (`15:33:41 UTC`) showed the initial 
 ```
 
 ## Root cause
-At commit `87ec9a599` (suspected / partial mechanism verified; full gap-recovery design not yet written):
+At commit `e12743d7f` (verified mechanism):
 
 1. All candlestick views share one controller: `MarketChart(LiveCandleChart)` (`src/modules/trading/ui/market/market_chart.py:108`), `DeskChart(LiveCandleChart)` (`src/modules/trading/ui/desk/desk_screen/desk_chart.py:72`), and `BotChart(LiveCandleChart)` (`src/modules/bots/ui/chart/bot_chart.py:62`). Only backtesting statistical widgets (`_drawdown_chart_widget.py`, `_monte_carlo_drawdown_histogram_widget.py`, `_monte_carlo_spaghetti_chart_widget.py`, `_report_comparison_chart_widget.py`) are separate non-candlestick widgets.
 2. On the VPS Bots tab, `HostCandleFeed.sync()` (`src/shell/vps_link/host_candle_feed.py:66-74`) is intentionally a no-op (the desktop never fetches Binance directly; it reads the host's closed-candle shard).
