@@ -37,6 +37,7 @@ BOTS_MENU = [
     "Fit levels",
     "Retry venue account",
     "Refresh exchange check",
+    "Sync from host",
     "Fix next item",
     "Arm strategy…",
     "Disarm strategy…",

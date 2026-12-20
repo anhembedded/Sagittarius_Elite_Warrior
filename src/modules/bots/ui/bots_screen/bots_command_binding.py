@@ -35,6 +35,7 @@ from .bots_commands import (
     NEW_BOT,
     REFRESH_EXCHANGE,
     REFRESH_FILLS,
+    REFRESH_FROM_HOST,
     RETRY_CONNECTION,
     lifecycle_id,
 )
@@ -130,6 +131,7 @@ def bind_bots_commands(
     )
     _bind_export_plan(binder, view_model)
     _bind_add_to_vps(binder, view_model)
+    _bind_refresh_from_host(binder, view_model)
     for action in BotAction:
         _bind_lifecycle(binder, view_model, action)
     # The selected kind's own commands follow its toolbar; the presenter
@@ -204,6 +206,48 @@ def _add_to_vps_availability(view_model: BotsViewModel) -> tuple[bool, str]:
     if view_model.action_in_flight:
         return False, ANOTHER_ACTION_REASON
     return True, "Create this bot on the VPS host as a DRAFT."
+
+
+def _bind_refresh_from_host(binder: ICommandBinder, view_model: BotsViewModel) -> None:
+    """`BOT-245`: the VPS tab's, live for the selected bot while no action runs and the host is reachable; the tip says why not."""
+    state = DerivedState(
+        view_model.selection_changed,
+        lambda: _refresh_from_host_availability(view_model)[0],
+        view_model,
+    )
+    state.listen(view_model.action_in_flight_changed)
+    state.listen(view_model.refresh_from_host.changed)
+    binder.bind(
+        REFRESH_FROM_HOST,
+        lambda _checked: view_model.refresh_from_host_requested.emit(),
+        enabled=state.changed,
+        initially_enabled=state.value,
+    )
+    qaction = binder.action(REFRESH_FROM_HOST)
+    declared = qaction.toolTip()
+
+    def say() -> None:
+        qaction.setToolTip(
+            f"{declared}\n{_refresh_from_host_availability(view_model)[1]}"
+        )
+
+    for changed in (
+        view_model.selection_changed,
+        view_model.action_in_flight_changed,
+        view_model.refresh_from_host.changed,
+    ):
+        changed.connect(say)
+    say()
+
+
+def _refresh_from_host_availability(view_model: BotsViewModel) -> tuple[bool, str]:
+    if view_model.refresh_from_host.unavailable:
+        return False, view_model.refresh_from_host.unavailable
+    if view_model.selected is None:
+        return False, NO_SELECTION_REASON
+    if view_model.action_in_flight:
+        return False, ANOTHER_ACTION_REASON
+    return True, "Ask the host to read this bot's venue account now."
 
 
 def _bind_lifecycle(

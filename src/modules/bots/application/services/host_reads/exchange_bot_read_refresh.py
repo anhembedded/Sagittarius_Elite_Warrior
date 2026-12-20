@@ -31,8 +31,8 @@ from Sagittarius_Elite_Warrior.src.core.vo.timeframe import TimeFrame
 from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_bot_fills import (
     GetBotFillsQuery,
 )
-from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_planner_market import (
-    GetPlannerMarketQuery,
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.shared_planner_reads import (
+    SharedPlannerReads,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.bot_fills import BotFills
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.exchange_facts import (
@@ -128,6 +128,7 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
         exchange_reads: ILatestExchangeReads,
         market_data: IMarketDataSources,
         venue_symbols: ILatestVenueSymbols,
+        planner_reads: SharedPlannerReads,
     ) -> None:
         self._store = store
         self._facts = facts
@@ -138,6 +139,7 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
         self._exchange_reads = exchange_reads
         self._market_data = market_data
         self._venue_symbols = venue_symbols
+        self._planner_reads = planner_reads
 
     def targets(self) -> tuple[RefreshTarget, ...]:
         stored = self._store.load_all().bots
@@ -270,20 +272,17 @@ class ExchangeBotReadRefresh(IBotReadRefresh):
     def _read_planner(self, bot: Bot) -> RefreshOutcome:
         definition = bot.definition
         try:
-            market = self._dispatcher.dispatch(
-                GetPlannerMarketQuery,
-                GetPlannerMarketQuery(definition.venue, definition.symbol),
-            )
+            reading = self._planner_reads.read(definition.venue, definition.symbol)
         except Exception as failure:  # noqa: BLE001 - the seam to the exchange: any failed read is a word, never a thrown error
             logger.debug("Bot %s: planner not read: %s", bot.bot_id.value, failure)
             return RefreshOutcome(None, _PLANNER_NOT_READ)
+        market = reading.market
         if not isinstance(market, PlannerMarket) or market.problem:
             return RefreshOutcome(None, _PLANNER_NOT_READ)
-        read_at = self._clock.now()
         self._exchange_reads.record_planner(
-            BotPlannerRead(bot.bot_id.value, read_at, market)
+            BotPlannerRead(bot.bot_id.value, reading.read_at, market)
         )
-        return RefreshOutcome(read_at)
+        return RefreshOutcome(reading.read_at)
 
     def _read_fills(self, bot: Bot) -> RefreshOutcome:
         try:

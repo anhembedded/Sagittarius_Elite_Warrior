@@ -99,3 +99,18 @@ def test_the_account_job_with_five_bots_keeps_every_minute_inside_the_ceiling() 
     drive(refresher_for(source), clock, STRETCH_S)
 
     assert venue.worst_window() <= 72 + max(source.cost.values())
+
+
+def test_an_asked_refresh_brings_the_venues_account_read_forward() -> None:
+    """`BOT-241`, E6: the person who asks the host to read a bot gets the venue's account read now, not at its cadence."""
+    clock = SimulatedClock()
+    source = SimulatedSource(SimulatedVenue(clock), 0)
+    source.at_rest = ["draft001"]
+    refresher = refresher_for(source)
+    drive(refresher, clock, STARTUP_GRACE_S + 5)
+    assert len(_accounts(source)) == 1, "the first read, a cadence away from the next"
+
+    refresher.request("draft001")
+    drive(refresher, clock, 30)
+
+    assert len(_accounts(source)) == 2

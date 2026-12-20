@@ -3,7 +3,7 @@
 @details The decision record measured that a facts read costs the weight of its account, positions and symbol
 again for every bot (+20 on Futures), the planner's inputs +25 (the fee is 20 of it), and the fills nothing
 (the history cache shares them). This test pins that cost, per venue and read scope, for five bots on one symbol
-after a warm-up read, as a figure that **only falls**: `==` and not `<=`, so a child that lowers a cost must lower the figure in the same pull request (otherwise the room it leaves lets the cost climb back unseen). `E7` (the account shared by a venue's bots, facts 100 to 40 on Futures, 560 to 430 on Spot) and `E5` (the
+after a warm-up read, as a figure that **only falls**: `==` and not `<=`, so a child that lowers a cost must lower the figure in the same pull request (otherwise the room it leaves lets the cost climb back unseen). `E7` (the account shared by a venue's bots, facts 100 to 40 on Futures, 560 to 430 on Spot), `E5a` (the planner's inputs once per symbol, 125 to 27 on Futures, 140 to 50 on Spot; the planner and the fills are counted from their first read, which makes the shared reading) and `E5b` (the
 symbol's reads once per symbol) each lower the figures they change, in the same pull request, and a read that
 starts costing more per bot than it did fails here (P8). The weights are the fake's, which charges what Binance
 documents (`tests/sanity/fake_exchange/request_weight.py`); the Spot figures are the documented ones, not a
@@ -48,13 +48,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "sanity"))
 BOTS = 5
 #: What a round of reading the scope for `BOTS` bots on one symbol weighs today, after a warm-up. Only falls (Spot facts: ping, time, account 20, two
 #: equity tickers, open orders 6 and the earlier-runs history read, `allOrders` and `myTrades` twice each, 80 of the 112 a bot).
+COUNTED_FROM_THE_FIRST_READ = frozenset({RefreshScope.PLANNER, RefreshScope.FILLS})
 CEILING: dict[tuple[TradingVenue, RefreshScope], int] = {
     (FUTURES, RefreshScope.FACTS): 40,
-    (FUTURES, RefreshScope.PLANNER): 125,
-    (FUTURES, RefreshScope.FILLS): 0,
+    (FUTURES, RefreshScope.PLANNER): 27,
+    (FUTURES, RefreshScope.FILLS): 11,
     (SPOT, RefreshScope.FACTS): 430,
-    (SPOT, RefreshScope.PLANNER): 140,
-    (SPOT, RefreshScope.FILLS): 0,
+    (SPOT, RefreshScope.PLANNER): 50,
+    (SPOT, RefreshScope.FILLS): 42,
 }
 
 
@@ -97,9 +98,14 @@ def test_five_bots_on_one_symbol_cost_exactly_the_pinned_weight(
                 )
             )
         refresh = app.engine.context.container.resolve(IBotReadRefresh)
+        counted_from = meter.mark()
         assert refresh.refresh(ids[0], scope).read_at is not None, "the warm-up read"
 
-        mark = meter.mark()
+        # The first facts read pays the venue's position and asset modes once (60 on Futures), which is no bot's cost: the
+        # facts are counted after the warm-up. The planner and the fills are counted from their first read, which makes the reading
+        # they share: their figures are one cold round (the venue's exchange info and time, 2 on Futures and 22 on Spot, are in the
+        # planner's; the fills' are one history read), not a steady state, and fail if each bot reads its own.
+        mark = counted_from if scope in COUNTED_FROM_THE_FIRST_READ else meter.mark()
         outcomes = [refresh.refresh(bot_id, scope) for bot_id in ids]
         requests = meter.since(mark)
         spent = sum(request.weight for request in requests)

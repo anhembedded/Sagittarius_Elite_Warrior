@@ -82,6 +82,9 @@ MENU: dict[str, HostVerb | Excluded | ReadOnly] = {
     "bots.bots.refresh_exchange": HostVerb(
         "refresh-facts", HostControlAction.REFRESH_FACTS
     ),
+    "bots.bots.refresh_from_host": HostVerb(
+        "refresh-facts", HostControlAction.REFRESH_FACTS
+    ),
     "bots.bots.fix_next": ReadOnly(
         "Performs the first readiness fix: read the account, ask the exchange, bring a field "
         "forward or select the active bot. It changes no stored bot."

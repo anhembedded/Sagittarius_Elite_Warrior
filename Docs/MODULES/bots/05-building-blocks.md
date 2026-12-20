@@ -590,6 +590,8 @@ symbol list, which the desktop may not read from Binance in this tab (decision r
   `check_connection` of the venue's account reader, held as an `AccountRead` (`bots/adapters/latest_exchange_reads.py` →
   `LatestExchangeReads.record_account`, read through `HostExchangeReads.accounts`), scheduled for every venue that has a stored bot.
 - **The account is shared by the venue's bots (`BOT-242`).** `bots/composition/host_facts_bindings.py` → `_build_host_facts` builds the refresh's facts readers over `SharedAccountPorts`; the container's own `ExchangeFactsReader` and `FuturesFactsReader`, which Start and Resume use, stay unshared.
+- **The planner's inputs are shared by symbol (`BOT-243`).** `ExchangeBotReadRefresh._read_planner` asks `bots/application/services/host_reads/shared_planner_reads.py` → `SharedPlannerReads`, one `BoundedAgeReading` per (venue, symbol), built in `bots/composition/host_facts_bindings.py` → `_build_bot_read_refresh`.
+- **A symbol's terms are held for a day on the host's ports (`BOT-244`).** `bots/application/services/host_reads/held_order_entry_terms.py` → `HeldTermsPorts` wraps the shared account ports; the planner handler of the refresh is built over them.
 - **One file, keyed by venue.** `operations/contracts/venue_symbols_document.py` → `VenueSymbolsDocument`, written to
   `state/venue-symbols.json` by a third `DocumentPublisher` (`operations/composition/vps_feed_host.py` → `VpsFeedHost.begin`,
   worker `venue-symbols`), wire name `sew.venue-symbols-document/1`. The bridge serves it as the kind `symbols`

@@ -23,12 +23,22 @@ from Sagittarius_Elite_Warrior.src.modules.bots.adapters.latest_venue_symbols im
 from Sagittarius_Elite_Warrior.src.modules.bots.adapters.trading_host_held_facts import (
     TradingHostHeldFacts,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_planner_market import (
+    GetPlannerMarketQueryHandler,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.exchange_bot_read_refresh import (
     ExchangeBotReadRefresh,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.held_order_entry_terms import (
+    HELD_TERMS_MAX_AGE_S,
+    HeldTermsPorts,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.shared_account_snapshot import (
     SHARED_ACCOUNT_MAX_AGE_S,
     SharedAccountPorts,
+)
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.shared_planner_reads import (
+    SharedPlannerReads,
 )
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.venue.exchange_facts_reader import (
     ExchangeFactsReader,
@@ -121,14 +131,11 @@ def _build_host_held_facts(container: IContainer) -> IHostHeldFacts:
     )
 
 
-def _build_host_facts(container: IContainer) -> VenueFactsByProfile:
+def _build_host_facts(
+    container: IContainer, ports: IVenueTradingPorts
+) -> VenueFactsByProfile:
     """`BOT-242`: the facts readers of the host's refresh, over ports that share a venue's account while it is fresh.
     The readers of Start and Resume are the container's own and read through the venue's ports unshared."""
-    ports = SharedAccountPorts(
-        container.resolve(IVenueTradingPorts),
-        container.resolve(IMonotonicClock),
-        SHARED_ACCOUNT_MAX_AGE_S,
-    )
     clock = container.resolve(IBotClock)
     return VenueFactsByProfile(
         container.resolve(IVenueProfiles),
@@ -140,10 +147,23 @@ def _build_host_facts(container: IContainer) -> VenueFactsByProfile:
 
 
 def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
-    """The refresh reads beneath `RecordedVenueFacts` and records only a read that happened."""
+    """The refresh reads beneath `RecordedVenueFacts` and records only a read that happened. Its facts and its planner read
+    through ports of its own: the account shared between a venue's bots (`BOT-242`), and a symbol's terms held for a day
+    (`BOT-244`)."""
+    monotonic = container.resolve(IMonotonicClock)
+    shared = SharedAccountPorts(
+        container.resolve(IVenueTradingPorts), monotonic, SHARED_ACCOUNT_MAX_AGE_S
+    )
+    held = HeldTermsPorts(shared, monotonic, HELD_TERMS_MAX_AGE_S)
+    planner = GetPlannerMarketQueryHandler(
+        held,
+        container.resolve(OwnerBudgetCaps),
+        container.resolve(IMarketDataSources),
+        container.resolve(IBotClock),
+    )
     return ExchangeBotReadRefresh(
         container.resolve(IBotStore),
-        _build_host_facts(container),
+        _build_host_facts(container, shared),
         container.resolve(ICommandDispatcher),
         container.resolve(IVenueContexts),
         container.resolve(IBotClock),
@@ -151,4 +171,5 @@ def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
         container.resolve(ILatestExchangeReads),
         container.resolve(IMarketDataSources),
         container.resolve(ILatestVenueSymbols),
+        SharedPlannerReads(planner, monotonic, container.resolve(IBotClock)),
     )

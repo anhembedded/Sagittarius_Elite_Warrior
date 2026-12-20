@@ -166,7 +166,7 @@ class FactsRefresher(IFactsRefreshRequests):
             del self._slots[gone]
             self._report.forget(gone)
         newcomers = [t for t in exposed if t.bot_id not in self._slots]
-        spacing = self._spacing(len(exposed))
+        spacing = slot_spacing_s(self._settings.refresh_interval_s, len(exposed))
         for index, target in enumerate(newcomers):
             self._slots[target.bot_id] = Slot(now + STARTUP_GRACE_S + index * spacing)
         for venue in {t.venue for t in exposed} | set(self._source.venues()):
@@ -208,6 +208,7 @@ class FactsRefresher(IFactsRefreshRequests):
                 self._asked[bot_id] = list(ASKED_ROUND)
                 self._report.start_asked(bot_id, now)
             self._ask_for_the_rules(self._targets[bot_id].venue, now)
+            self._account_due.done(self._targets[bot_id].venue, now)
 
     def _ask_for_the_rules(self, venue: TradingVenue, now: float) -> None:
         """Bring the venue's static read forward unless one ran within `ASKED_STATIC_MIN_S` (`BUG-281`)."""
@@ -390,9 +391,6 @@ class FactsRefresher(IFactsRefreshRequests):
     def _hold_unmeasured(self, venue: TradingVenue, now: float) -> None:
         self._report.unmeasured(venue)
         self._hold(venue, IDLE_S * 12, "unmeasured", now)
-
-    def _spacing(self, count: int) -> float:
-        return slot_spacing_s(self._settings.refresh_interval_s, count)
 
     def _sleep_until_next_due(self, now: float) -> float:
         return sleep_until_next_due(

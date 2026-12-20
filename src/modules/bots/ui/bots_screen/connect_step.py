@@ -91,6 +91,9 @@ logger = logging.getLogger("App.Bots.Connect")
 FRESH_SECONDS = 30.0
 #: The selected bot's account is read again this often (`EPIC-034D`, D6).
 REFRESH_MS = 60_000
+#: After the host was asked to read (`BOT-245`), the published answer is read again at these delays: the host reads
+#: the bot's facts, then the venue's account, a few seconds apart, and publishes what it read within seconds.
+FOLLOW_UP_MS = (6_000, 20_000)
 
 type SnapshotKey = tuple[AccountSource, str]
 
@@ -180,6 +183,24 @@ class ConnectStep(QObject):
             self._transition(
                 ReadinessEvent.RETRY, connecting_view(source), self.snapshot
             )
+            self._ask(bot)
+
+    def refresh_from_host(self) -> None:
+        """The person asked the host to read now (`BOT-245`): ask it through the Connect read, then read what it
+        published again at `FOLLOW_UP_MS`, so the line moves without waiting for the minute's tick."""
+        bot = self._bot
+        if bot is None or self._state is ReadinessState.CONNECTING:
+            return
+        self._state = next_state(self._state, ReadinessEvent.REFRESH)
+        if self._state is ReadinessState.CONNECTING:
+            self._publish(connecting_view(AccountSource.for_venue(bot.venue)))
+        self._ask(bot, ask_host_to_read=True)
+        for delay in FOLLOW_UP_MS:
+            QTimer.singleShot(delay, self, lambda bot=bot: self._follow_up(bot))
+
+    def _follow_up(self, bot: BotSnapshot) -> None:
+        """A read of what the host has published since, if the same bot is still selected and nothing is reading."""
+        if bot is self._bot and self._state is not ReadinessState.CONNECTING:
             self._ask(bot)
 
     def venue_refused(self, refusal: ConnectFailure) -> None:
@@ -274,8 +295,10 @@ class ConnectStep(QObject):
 
     # -- helpers ----------------------------------------------------------- #
 
-    def _ask(self, bot: BotSnapshot) -> None:
-        query = GetVenueConnectionQuery(bot.venue, bot.symbol)
+    def _ask(self, bot: BotSnapshot, *, ask_host_to_read: bool = False) -> None:
+        query = GetVenueConnectionQuery(
+            bot.venue, bot.symbol, ask_host_to_read=ask_host_to_read
+        )
         dispatcher = self._dispatcher
         self._reads.read(
             ReadKind.CONNECT,

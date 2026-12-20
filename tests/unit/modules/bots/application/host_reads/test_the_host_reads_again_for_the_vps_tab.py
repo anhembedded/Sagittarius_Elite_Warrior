@@ -101,6 +101,9 @@ from Sagittarius_Elite_Warrior.src.modules.trading.contracts.testing.fake_venue_
 from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
     TradingVenue,
 )
+from Sagittarius_Elite_Warrior.tests.unit.modules.bots.application.host_reads.planner_via_dispatcher import (
+    shared_planner_of,
+)
 from Sagittarius_Elite_Warrior.tests.unit.modules.operations.host_facts.host_facts_world import (
     spot_facts,
 )
@@ -172,6 +175,7 @@ class _World:
                 FakeMarketDataSources.ports(VENUE.market_data_venue, sync=self.sync)
             ),
             self.venue_symbols,
+            shared_planner_of(self.dispatcher, _Clock()),
         )
 
     def add(self, bot_id: str, state: BotLifecycleState) -> None:
