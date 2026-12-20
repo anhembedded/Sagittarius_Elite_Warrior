@@ -1,30 +1,15 @@
-"""`EPIC-047H` — the host reads each bot's exchange facts again, on a schedule, under a weight ceiling (decision record 2026-10-27, D4).
+"""`EPIC-047H` — reads each bot's exchange facts on a schedule under a weight ceiling (2026-10-27 D4).
 
-@details The VPS tab opens no connection to Binance, so what a running bot's facts say is as old as
-the host's last read of them. This is the schedule of that read. A call to `step()` does at most one
-read and returns how long to sleep: the worker (`FactsRefreshing`) is the only caller, so nothing
-here is shared with the trading threads except through the venue's gate.
-
-**What bounds it.** (1) *Priority*: every read is `RequestPriority.ROUTINE` (`ExchangeBotReadRefresh`),
-so it waits at the 70 % line and never touches the exit reserve. (2) *Ceiling*: before a read the
-venue's `WeightLedger` must have room for its expected cost under `ceiling_pct` of the venue's minute
-weight, and after it the cost is what the used-weight header says (`measured_weight`); the interval
-therefore stretches with the number of bots (`n` bots at `c` weight a read hold `n * c / ceiling` minutes
-between two reads of one bot) and a wrong estimate lengthens it, never overspends. (3) *No burst*: a
-closed gate, a full ledger or a read that cannot be measured *holds the whole venue* and spreads its
-overdue bots over the interval again, so reopening queues nothing.
-
-**Failure** leaves the last good snapshot and its `read_at` (`ExchangeBotReadRefresh` records only a
-read that happened) and is logged once per cause until a read succeeds.
-
-**Rounds.** A bot's round is its facts read, and on every `fills_every_rounds`-th round (the fifth) its planner
-inputs and its fills too, each a read of its own that the ceiling paces and charges on its own. An asked-for
-refresh is a round with all three. An account-history read is 20 weight a day window, which is why the
-fills are not on every round, and why the first connect of a tab asks for the bot it selects.
+@details `step()` does at most one read and returns how long to sleep; only `FactsRefreshing` calls it.
+Bounds: (1) `ROUTINE` priority (never touches the exit reserve); (2) `WeightLedger` ceiling under
+`ceiling_pct` of the venue's minute weight (`measured_weight` after each read); (3) a closed gate, full
+ledger or unmeasured venue holds the whole venue with no burst. Failure keeps the last good snapshot
+and logs once per cause. Rounds: `FACTS`, and every `fills_every_rounds`-th round (or an asked refresh)
+adds `CANDLES`, `PLANNER`, `FILLS`.
 
 @par Threads
 `step` runs on the worker only. `request` is called from the control poller's thread and touches
-the queue and the last-read memory under `_lock`; it never reads the exchange.
+the queue and the last-read memory under `_state.lock`; it never reads the exchange.
 """
 
 from __future__ import annotations
@@ -160,6 +145,7 @@ class FactsRefresher(IFactsRefreshRequests):
         with self._state.lock:
             self._state.known = dict(targets)
             self._state.pending = [b for b in self._state.pending if b in targets]
+        self._report.sync_bots(set(targets.keys()))
         for gone in self._asked.keys() - targets.keys():
             del self._asked[gone]
         exposed = [t for t in targets.values() if t.exposure]
@@ -209,7 +195,9 @@ class FactsRefresher(IFactsRefreshRequests):
         with self._state.lock:
             asked, self._state.pending = self._state.pending, []
         for bot_id in asked:
-            self._asked.setdefault(bot_id, list(ASKED_ROUND))
+            if bot_id not in self._asked:
+                self._asked[bot_id] = list(ASKED_ROUND)
+                self._report.start_asked(bot_id, now)
             self._ask_for_the_rules(self._targets[bot_id].venue, now)
 
     def _ask_for_the_rules(self, venue: TradingVenue, now: float) -> None:
@@ -256,6 +244,10 @@ class FactsRefresher(IFactsRefreshRequests):
         budget = self._budget(job.venue)
         verdict = budget.judge(job.kind, reading, now, self._wall())
         if not verdict.may_go:
+            if job.asked:
+                self._report.note_asked_wait(
+                    job.bot_id, job.kind.value, verdict.wait_s, verdict.reason
+                )
             if verdict.reason == "ceiling" and job.kind in SLOW_KINDS:
                 self._deferred[(job.bot_id, job.asked)] = now + verdict.wait_s
                 return BETWEEN_READS_S
@@ -277,15 +269,13 @@ class FactsRefresher(IFactsRefreshRequests):
         outcome = self._do_charged(job)
         after = meter.read()
         planned = budget.costs.expected(job.kind)
-        cost = (
-            planned
-            if job.kind in UNMEASURED_KINDS
-            else measured_weight(before, after, planned)
-        )
+        measured = job.kind not in UNMEASURED_KINDS
+        cost = planned if not measured else measured_weight(before, after, planned)
         budget.ledger.charge(cost, self._clock())
         budget.costs.observe(job.kind, cost)
         budget.pace(cost, after, self._clock())
-        self._report.spent(cost)
+        finished_at = self._clock()
+        self._report.spent(cost, now_s=finished_at)
         if outcome.read_at is None and not after.routine_open:
             self._hold(
                 job.venue,
@@ -294,6 +284,10 @@ class FactsRefresher(IFactsRefreshRequests):
                 now,
             )
             return
+        if job.asked:
+            self._report.note_asked_read(
+                job.bot_id, job.kind.value, finished_at, cost, measured=measured
+            )
         self._deferred.pop((job.bot_id, job.asked), None)
         self._settle(job, outcome, now)
 
@@ -356,6 +350,9 @@ class FactsRefresher(IFactsRefreshRequests):
             return
         if asked is not None:
             del self._asked[job.bot_id]
+            self._report.finish_asked(
+                job.bot_id, self._clock(), facts_failed=facts_failed
+            )
             return
         slot = self._slots[job.bot_id]
         slot.due_s = now + self._settings.refresh_interval_s
