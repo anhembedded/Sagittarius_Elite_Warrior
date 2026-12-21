@@ -95,7 +95,7 @@ def install(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     real_connect_ex = socket.socket.connect_ex
     real_getaddrinfo = socket.getaddrinfo
     real_sendto = socket.socket.sendto
-    real_sendmsg = socket.socket.sendmsg
+    real_sendmsg = getattr(socket.socket, "sendmsg", None)
 
     def guarded_connect(self: socket.socket, address: object) -> None:
         if not is_local(self, address):
@@ -121,6 +121,7 @@ def install(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def guarded_sendmsg(self: socket.socket, buffers: Any, *args: Any) -> int:
         # sendmsg(buffers[, ancdata[, flags[, address]]]): only the
         # four-argument form names a destination.
+        assert real_sendmsg is not None
         if len(args) == 3 and args[2] is not None and not is_local(self, args[2]):
             raise refuse(args[2])
         return real_sendmsg(self, buffers, *args)
@@ -143,5 +144,6 @@ def install(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     for name in ("gethostbyname", "gethostbyname_ex", "gethostbyaddr"):
         monkeypatch.setattr(socket, name, guarded_by_name(getattr(socket, name)))
     monkeypatch.setattr(socket.socket, "sendto", guarded_sendto)
-    monkeypatch.setattr(socket.socket, "sendmsg", guarded_sendmsg)
+    if real_sendmsg is not None:
+        monkeypatch.setattr(socket.socket, "sendmsg", guarded_sendmsg)
     return refused

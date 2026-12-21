@@ -112,6 +112,10 @@ def test_a_datagram_with_flags_to_a_non_loopback_address_is_refused() -> None:
         sock.sendto(b"x", 0, _UNROUTABLE)
 
 
+@pytest.mark.skipif(
+    not hasattr(socket.socket, "sendmsg"),
+    reason="socket.socket.sendmsg is POSIX-only (not available on Windows)",
+)
 def test_an_addressed_sendmsg_to_a_non_loopback_address_is_refused() -> None:
     with (
         socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock,
