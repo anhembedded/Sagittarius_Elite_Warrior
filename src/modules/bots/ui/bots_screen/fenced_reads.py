@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from enum import Enum
 
 from PySide6.QtCore import Signal
@@ -132,9 +133,14 @@ class FencedReads(UiThreadRelay):
     def drop_all(self) -> None:
         """Every read in flight is answered into nothing, and every later
         read is refused (shutdown)."""
+        if self._dropped:
+            return
         self._dropped = True
         for tracker in self._trackers.values():
             tracker.invalidate_active()
+        for signal in (self.answered, self.failed):
+            with suppress(RuntimeError, TypeError):
+                signal.disconnect()
 
     def _read_on_pool(
         self, kind: ReadKind, action_id: int, label: str, task: Callable[[], object]

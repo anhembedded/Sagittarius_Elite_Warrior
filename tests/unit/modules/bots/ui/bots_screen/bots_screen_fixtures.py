@@ -370,6 +370,7 @@ def open_screen(
         now=lambda: NOW,
         backend=backend_of(container) if backend_of else None,
     )
+    view.destroyed.connect(presenter.shutdown)
     actions = bound_actions(view, commands_of(route), presenter.bind_commands)
     return BotsScreen(
         view,

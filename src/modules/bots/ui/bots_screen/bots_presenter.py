@@ -150,7 +150,8 @@ class BotsPresenter(CommandPresenter):
         self._detail = DetailEffects(
             self._selected, self._model, self._charts, self._backtests, self._account
         )
-        self._refresh_detail = self._detail.refresh
+        self._select_after_create, self._closed = "", False
+        self._refresh_detail = lambda: None if self._closed else self._detail.refresh()
         self._exchange = ExchangeCheck(
             self._queries, self._reads, self._selected, self._refresh_detail
         )
@@ -158,7 +159,6 @@ class BotsPresenter(CommandPresenter):
             self._account, view, self._charts, self._selected, self._refresh_detail
         )
         self._recovery = PlannerRecovery(self._account, self._selected, self._queries)
-        self._select_after_create, self._closed = "", False
         self._reread = single_shot_timer(self, COALESCE_MS, self._queries.bots)
         self._rejudge = single_shot_timer(self, REJUDGE_MS, self._refresh_detail)
         self._clock = BotsClock(
@@ -199,14 +199,15 @@ class BotsPresenter(CommandPresenter):
     # -- reads ------------------------------------------------------------- #
 
     def _on_bot_changed(self, _bot_id: str, _removed: bool) -> None:
-        """A write reaches the screen queued from the writer's thread, so it
-        can land after `shutdown()`; it then arms nothing (`BUG-149`)."""
+        """Ignores queued writes arriving after `shutdown()` (`BUG-149`)."""
         if self._closed:
             logger.debug("Bots screen: a bot change after shutdown is ignored")
             return
         self._reread.start()
 
     def _on_read_answered(self, kind: ReadKind, label: str, answer: object) -> None:
+        if self._closed:
+            return
         self._failures.read_recovered(kind)
         selected = self._model.selected
         if kind is ReadKind.LIST and isinstance(answer, BotList):
@@ -385,8 +386,7 @@ class BotsPresenter(CommandPresenter):
         self._model.set_action_in_flight(self._busy())
 
     def shutdown(self) -> None:
-        """Answers in flight are dropped; the chart's stream and the log
-        handler are released; nothing is cancelled at the exchange."""
+        """Drops in-flight answers and releases streams; never touches the exchange."""
         self._closed = True
         self._actions.invalidate_active()
         self._reads.drop_all()
