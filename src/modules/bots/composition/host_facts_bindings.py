@@ -152,8 +152,8 @@ def _build_host_facts(
 
 def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
     """The refresh reads beneath `RecordedVenueFacts` and records only a read that happened. Its facts and its planner read
-    through ports of its own: the account shared between a venue's bots (`BOT-242`), and a symbol's terms held for a day
-    (`BOT-244`)."""
+    through ports of its own: the account shared between a venue's bots (`BOT-242`), Spot earlier-runs held for five
+    minutes on the facts reader (`E5b-2`), and a symbol's terms held for a day on the planner (`BOT-244`)."""
     monotonic = container.resolve(IMonotonicClock)
     shared = SharedAccountPorts(
         container.resolve(IVenueTradingPorts), monotonic, SHARED_ACCOUNT_MAX_AGE_S

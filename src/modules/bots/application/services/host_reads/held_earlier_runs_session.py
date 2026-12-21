@@ -2,7 +2,9 @@
 refresh facts reader so routine refreshes do not spend ~80 weight every round.
 
 @details Mirrors `HeldOrderEntryTerms` (`BOT-244`) over the same `BoundedAgeReading` mechanism:
-only `earlier_runs_inventory` is held, keyed by `(request.tag, request.symbol)` per venue.
+only `earlier_runs_inventory` is held, keyed by `(request.tag, request.symbol, request.since)` per
+venue (`request.until` advances every refresh round as `clock.now()`, so it is never part of the
+cache key; each refresh after `max_age_s` always passes the latest `request`).
 Every other `ITradingSession` method passes straight through. `Start`, `Resume`, and the Bots
 tab use the container's own unheld ports and always read fresh.
 
@@ -12,7 +14,8 @@ An answer carrying `unavailable` or raising an exception is never kept: the next
 from __future__ import annotations
 
 import threading
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from datetime import datetime
 
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.risk.bounded_age_reading import (
     BoundedAgeReading,
@@ -58,6 +61,8 @@ from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_ven
 #: panel reasonably current. Start and Resume always read fresh from unheld ports.
 HELD_EARLIER_RUNS_MAX_AGE_S = 5 * 60.0
 
+type _CacheKey = tuple[str, str, datetime]
+
 
 class _NotKeptEarlierRunsError(Exception):
     """Carries an `unavailable` answer out of `BoundedAgeReading` so it is never cached."""
@@ -67,9 +72,18 @@ class _NotKeptEarlierRunsError(Exception):
         self.answer = answer
 
 
+@dataclass(slots=True)
+class _Slot:
+    """Pairs one bounded reading with the newest request so post-TTL refreshes never reuse a
+    stale `request.until` captured by a closure."""
+
+    reading: BoundedAgeReading[EarlierRunsInventory]
+    latest: EarlierRunsRequest
+
+
 class HeldEarlierRunsSession(ITradingSession):
-    """@brief `ITradingSession` holding `earlier_runs_inventory` per `(tag, symbol)` for the host's
-    routine facts reader; every other method delegates untouched."""
+    """@brief `ITradingSession` holding `earlier_runs_inventory` per `(tag, symbol, since)` for the
+    host's routine facts reader; every other method delegates untouched."""
 
     def __init__(
         self, inner: ITradingSession, monotonic: IMonotonicClock, max_age_s: float
@@ -78,29 +92,32 @@ class HeldEarlierRunsSession(ITradingSession):
         self._monotonic = monotonic
         self._max_age_s = max_age_s
         self._lock = threading.Lock()
-        self._held: dict[
-            tuple[str, str, object, object], BoundedAgeReading[EarlierRunsInventory]
-        ] = {}
+        self._held: dict[_CacheKey, _Slot] = {}
 
     def earlier_runs_inventory(
         self, request: EarlierRunsRequest
     ) -> EarlierRunsInventory:
-        key = (request.tag, request.symbol, request.since, request.until)
+        key: _CacheKey = (request.tag, request.symbol, request.since)
         with self._lock:
-            reading = self._held.get(key)
-            if reading is None:
+            slot = self._held.get(key)
+            if slot is None:
                 reading = BoundedAgeReading[EarlierRunsInventory](
-                    lambda: self._ask(request),
+                    lambda: self._ask(key),
                     self._monotonic,
                     self._max_age_s,
                 )
-                self._held[key] = reading
+                slot = _Slot(reading, request)
+                self._held[key] = slot
+            else:
+                slot.latest = request
         try:
-            return reading.current()
+            return slot.reading.current()
         except _NotKeptEarlierRunsError as not_kept:
             return not_kept.answer
 
-    def _ask(self, request: EarlierRunsRequest) -> EarlierRunsInventory:
+    def _ask(self, key: _CacheKey) -> EarlierRunsInventory:
+        with self._lock:
+            request = self._held[key].latest
         answer = self._inner.earlier_runs_inventory(request)
         if answer.unavailable:
             raise _NotKeptEarlierRunsError(answer)

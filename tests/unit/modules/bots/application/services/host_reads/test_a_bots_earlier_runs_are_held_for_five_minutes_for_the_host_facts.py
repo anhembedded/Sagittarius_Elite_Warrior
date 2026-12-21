@@ -3,7 +3,7 @@ routine facts reader, never for Start or Resume."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -35,9 +35,14 @@ _SINCE = datetime(2026, 12, 20, 0, 0, tzinfo=UTC)
 _UNTIL = datetime(2026, 12, 21, 10, 0, tzinfo=UTC)
 
 
-def _request(tag: str = "SEW-bot001", symbol: str = "ETHUSDT") -> EarlierRunsRequest:
+def _request(
+    tag: str = "SEW-bot001",
+    symbol: str = "ETHUSDT",
+    *,
+    until: datetime = _UNTIL,
+) -> EarlierRunsRequest:
     return EarlierRunsRequest(
-        tag=tag, symbol=symbol, base_asset="ETH", since=_SINCE, until=_UNTIL
+        tag=tag, symbol=symbol, base_asset="ETH", since=_SINCE, until=until
     )
 
 
@@ -45,19 +50,19 @@ class _CountingSession(FakeTradingSession):
     def __init__(self, *answers: EarlierRunsInventory | Exception) -> None:
         super().__init__()
         self._answers = list(answers)
-        self.calls: list[tuple[str, str]] = []
+        self.calls: list[EarlierRunsRequest] = []
 
     def earlier_runs_inventory(
         self, request: EarlierRunsRequest
     ) -> EarlierRunsInventory:
-        self.calls.append((request.tag, request.symbol))
+        self.calls.append(request)
         item = self._answers.pop(0) if self._answers else EarlierRunsInventory()
         if isinstance(item, Exception):
             raise item
         return item
 
 
-def test_earlier_runs_are_held_per_bot_and_symbol_for_five_minutes() -> None:
+def test_earlier_runs_are_held_per_bot_even_when_until_advances() -> None:
     clock = FakeMonotonicClock()
     inner = _CountingSession(
         EarlierRunsInventory(Decimal("0.1"), Decimal(150)),
@@ -65,16 +70,21 @@ def test_earlier_runs_are_held_per_bot_and_symbol_for_five_minutes() -> None:
     )
     held = HeldEarlierRunsSession(inner, clock, HELD_EARLIER_RUNS_MAX_AGE_S)
 
-    for _ in range(5):
-        first = held.earlier_runs_inventory(_request())
-        assert first.quantity == Decimal("0.1")
+    for step in range(5):
+        answer = held.earlier_runs_inventory(
+            _request(until=_UNTIL + timedelta(minutes=step))
+        )
+        assert answer.quantity == Decimal("0.1")
 
     other_bot = held.earlier_runs_inventory(_request(tag="SEW-bot002"))
     assert other_bot.quantity == Decimal("0.2")
-    assert inner.calls == [("SEW-bot001", "ETHUSDT"), ("SEW-bot002", "ETHUSDT")]
+    assert [(c.tag, c.symbol) for c in inner.calls] == [
+        ("SEW-bot001", "ETHUSDT"),
+        ("SEW-bot002", "ETHUSDT"),
+    ]
 
 
-def test_earlier_runs_are_read_again_after_max_age() -> None:
+def test_earlier_runs_refresh_after_max_age_with_the_latest_until() -> None:
     clock = FakeMonotonicClock()
     inner = _CountingSession(
         EarlierRunsInventory(Decimal("0.1"), Decimal(150)),
@@ -82,10 +92,13 @@ def test_earlier_runs_are_read_again_after_max_age() -> None:
     )
     held = HeldEarlierRunsSession(inner, clock, HELD_EARLIER_RUNS_MAX_AGE_S)
 
-    assert held.earlier_runs_inventory(_request()).quantity == Decimal("0.1")
+    later = _UNTIL + timedelta(minutes=6)
+    assert held.earlier_runs_inventory(_request(until=_UNTIL)).quantity == Decimal(
+        "0.1"
+    )
     clock.advance(HELD_EARLIER_RUNS_MAX_AGE_S + 1.0)
-    assert held.earlier_runs_inventory(_request()).quantity == Decimal("0.3")
-    assert len(inner.calls) == 2
+    assert held.earlier_runs_inventory(_request(until=later)).quantity == Decimal("0.3")
+    assert [c.until for c in inner.calls] == [_UNTIL, later]
 
 
 def test_unavailable_and_failed_earlier_runs_answers_are_not_kept() -> None:
@@ -122,5 +135,12 @@ def test_held_earlier_runs_ports_wraps_session_per_venue() -> None:
     assert first is wrapped.get(_VENUE)
     assert isinstance(first.trading_session, HeldEarlierRunsSession)
     first.trading_session.earlier_runs_inventory(_request())
-    first.trading_session.earlier_runs_inventory(_request())
+    first.trading_session.earlier_runs_inventory(
+        _request(until=_UNTIL + timedelta(seconds=30))
+    )
     assert len(inner_session.calls) == 1
+    assert first.trading_session.snapshot() == inner_session.snapshot()
+    assert first.trading_session.claim_symbol("ETHUSDT", "owner") is True
+    assert first.trading_session.lease_holder("ETHUSDT") == "owner"
+    first.trading_session.release_symbol("ETHUSDT", "owner")
+    assert first.trading_session.lease_holder("ETHUSDT") is None
