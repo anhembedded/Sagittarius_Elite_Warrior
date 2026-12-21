@@ -111,6 +111,6 @@ def test_an_asked_refresh_brings_the_venues_account_read_forward() -> None:
     assert len(_accounts(source)) == 1, "the first read, a cadence away from the next"
 
     refresher.request("draft001")
-    drive(refresher, clock, 30)
+    drive(refresher, clock, 60)
 
     assert len(_accounts(source)) == 2

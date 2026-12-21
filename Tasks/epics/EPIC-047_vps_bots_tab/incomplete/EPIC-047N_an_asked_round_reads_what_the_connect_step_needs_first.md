@@ -1,9 +1,9 @@
 # EPIC-047N — An asked round reads what the Connect step needs first
 
-**Status:** 🔵 Backlog
+**Status:** 🟡 In progress (PR #804; before/after Connect time on real host pending)
 **Task type:** Execution
 **Reasoning demand:** High — an ordering change inside the weight ceiling of a real-money host
-**Readiness:** Blocked — the owner's answer to O3 ([record](../DECISION_2026-12-20_the_vps_tab_shows_the_hosts_refresh_queue.md)) is "after": the order of the asked round is changed only once the Host reads panel and the `[vps-refresh-asked]` lines have shown the real numbers on the host (not yet seen). It changes real-money host behaviour, so it needs the owner's word again with those numbers.
+**Readiness:** Ready — owner approved implementation on 2026-12-21 after observing live `PC_2_VPS_BOT` (`q4ndgx`, `spot_mainnet`) post-restart numbers (`spent_weight: 292 / ceiling_weight: 180`, ~2 min to Connect, `plan could not be judged` after `FACTS` cleared).
 **Source:** the owner, 2026-12-20: *"I need a UI that shows the buffer of this queue, and check the root cause, and see whether it needs a FIX or a DEV."* (after the MAIN_NET_ETH incident)
 **Risk:** 🟡 — reorders reads of a host whose ceiling guards the exit reserve; spends no more weight
 **Complexity:** S — one ordering, a measurement before and after
@@ -69,9 +69,9 @@ None: no UI or application need; the ordering is the refresher's own.
 ## 6. Verification
 | AC | Check | Tier | Expected result | Evidence | Result |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `pytest tests/unit/modules/operations/vps_feed -q` | unit | pass | Not done | Not done |
-| 2 | the ceiling test at 1, 5, 20 bots | unit | holds | Not done | Not done |
-| 3 | the runbook row on the real host | manual | seconds recorded | Not done | Not done |
+| 1 | `pytest tests/unit/modules/operations/vps_feed -q` | unit | pass | PR #804 (`6f4fe0c5c`): 79 passed (1 POSIX `0o600` skip/fail on Windows); Linux CI pending | In progress |
+| 2 | the ceiling test at 1, 5, 20 bots | unit | holds | PR #804 probe (`LIMIT=2400`, 3% = 72): `60`/`70`/`70` ≤ `72`; total planning weight `125` unchanged | Pass |
+| 3 | the runbook row on the real host | manual | seconds recorded | Not done yet; note `ACCOUNT` shifts `+18s -> +55s` at 72/min because `PLANNER` runs ahead of `FILLS`/`CANDLES` | Pending |
 
 - **Review:** a reviewer session for the code PR (`ONBOARDING.md` §7).
 

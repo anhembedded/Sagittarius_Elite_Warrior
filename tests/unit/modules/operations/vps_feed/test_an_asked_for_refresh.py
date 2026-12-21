@@ -46,12 +46,12 @@ def test_a_request_is_queued_and_the_worker_reads_the_whole_round_for_that_bot()
 
     assert answer.verdict is RefreshRequestVerdict.QUEUED
     asked = [scope for _, bot, scope in source.calls if bot == "bot001"]
-    # The dear reads wait their turn behind the others' facts, but all three are read, in this order.
+    # `EPIC-047N`: Connect needs facts and planner first; candles (the dearest read) run last.
     assert asked[0] == "facts"
     assert [scope for scope in asked if scope != "facts"][:3] == [
-        "candles",
         "planner",
         "fills",
+        "candles",
     ]
 
 
@@ -125,13 +125,13 @@ def test_two_bots_on_one_symbol_sync_its_candles_once_and_again_after_five_minut
 
     refresher.request("bot000")
     refresher.request("bot001")
-    drive(refresher, clock, 200)
+    drive(refresher, clock, 300)
     synced = [t for t, _bot, scope in source.calls if scope == "candles"]
     assert len(synced) == 1, "the symbol's candles are synced once, whoever asked"
 
     drive(refresher, clock, CANDLES_EVERY_S)
     refresher.request("bot000")
-    drive(refresher, clock, 200)
+    drive(refresher, clock, 300)
 
     assert len([1 for _t, _b, scope in source.calls if scope == "candles"]) == 2
 
@@ -144,7 +144,7 @@ def test_the_candles_are_charged_their_estimate_though_the_header_never_sees_the
     before = len(venue.refresh_spend)
 
     refresher.request("bot000")
-    drive(refresher, clock, 200)
+    drive(refresher, clock, 300)
 
     spends = venue.refresh_spend[before:]
     candles = [
