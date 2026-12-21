@@ -25,7 +25,7 @@ E   AttributeError: type object 'socket' has no attribute 'sendmsg'
 Expected: unit tests run on Windows with `conftest.py` and the network guard active for all socket operations Windows provides.
 
 ## Root cause
-`socket.socket.sendmsg` is POSIX-only and does not exist on Windows. `tests/unit/network_block.py:98,146` accessed and monkeypatched `socket.socket.sendmsg` unconditionally, and `tests/unit/test_unit_tests_never_reach_the_network.py:115` called `sock.sendmsg(...)` without checking platform support.
+`socket.socket.sendmsg` is POSIX-only and does not exist on Windows. At `9d3c7e348`, `tests/unit/network_block.py:98,146` accessed and monkeypatched `socket.socket.sendmsg` unconditionally, and `tests/unit/test_unit_tests_never_reach_the_network.py:115` called `sock.sendmsg(...)` without checking platform support.
 
 ## Fix
 - `tests/unit/network_block.py`: read `real_sendmsg = getattr(socket.socket, "sendmsg", None)` and only patch `socket.socket.sendmsg` when `real_sendmsg is not None`.
