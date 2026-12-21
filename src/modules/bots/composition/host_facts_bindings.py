@@ -29,6 +29,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_planner_
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.exchange_bot_read_refresh import (
     ExchangeBotReadRefresh,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.held_earlier_runs_session import (
+    HELD_EARLIER_RUNS_MAX_AGE_S,
+    HeldEarlierRunsPorts,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.held_order_entry_terms import (
     HELD_TERMS_MAX_AGE_S,
     HeldTermsPorts,
@@ -154,6 +158,7 @@ def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
     shared = SharedAccountPorts(
         container.resolve(IVenueTradingPorts), monotonic, SHARED_ACCOUNT_MAX_AGE_S
     )
+    facts_ports = HeldEarlierRunsPorts(shared, monotonic, HELD_EARLIER_RUNS_MAX_AGE_S)
     held = HeldTermsPorts(shared, monotonic, HELD_TERMS_MAX_AGE_S)
     planner = GetPlannerMarketQueryHandler(
         held,
@@ -163,7 +168,7 @@ def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
     )
     return ExchangeBotReadRefresh(
         container.resolve(IBotStore),
-        _build_host_facts(container, shared),
+        _build_host_facts(container, facts_ports),
         container.resolve(ICommandDispatcher),
         container.resolve(IVenueContexts),
         container.resolve(IBotClock),
