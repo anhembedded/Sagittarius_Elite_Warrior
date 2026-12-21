@@ -29,6 +29,10 @@ from Sagittarius_Elite_Warrior.src.modules.bots.application.queries.get_planner_
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.exchange_bot_read_refresh import (
     ExchangeBotReadRefresh,
 )
+from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.held_earlier_runs_session import (
+    HELD_EARLIER_RUNS_MAX_AGE_S,
+    HeldEarlierRunsPorts,
+)
 from Sagittarius_Elite_Warrior.src.modules.bots.application.services.host_reads.held_order_entry_terms import (
     HELD_TERMS_MAX_AGE_S,
     HeldTermsPorts,
@@ -148,12 +152,13 @@ def _build_host_facts(
 
 def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
     """The refresh reads beneath `RecordedVenueFacts` and records only a read that happened. Its facts and its planner read
-    through ports of its own: the account shared between a venue's bots (`BOT-242`), and a symbol's terms held for a day
-    (`BOT-244`)."""
+    through ports of its own: the account shared between a venue's bots (`BOT-242`), Spot earlier-runs held for five
+    minutes on the facts reader (`E5b-2`), and a symbol's terms held for a day on the planner (`BOT-244`)."""
     monotonic = container.resolve(IMonotonicClock)
     shared = SharedAccountPorts(
         container.resolve(IVenueTradingPorts), monotonic, SHARED_ACCOUNT_MAX_AGE_S
     )
+    facts_ports = HeldEarlierRunsPorts(shared, monotonic, HELD_EARLIER_RUNS_MAX_AGE_S)
     held = HeldTermsPorts(shared, monotonic, HELD_TERMS_MAX_AGE_S)
     planner = GetPlannerMarketQueryHandler(
         held,
@@ -163,7 +168,7 @@ def _build_bot_read_refresh(container: IContainer) -> IBotReadRefresh:
     )
     return ExchangeBotReadRefresh(
         container.resolve(IBotStore),
-        _build_host_facts(container, shared),
+        _build_host_facts(container, facts_ports),
         container.resolve(ICommandDispatcher),
         container.resolve(IVenueContexts),
         container.resolve(IBotClock),
