@@ -80,6 +80,9 @@ _ENSURE_READY_CALLERS = {
     "src/modules/trading/application/session/ensure_session_ready/handler.py": (
         "the command behind the port"
     ),
+    "src/modules/bots/application/services/host_reads/held_earlier_runs_session.py": (
+        "pure pass-through delegation of `ITradingSession.ensure_ready` (`E5b-2`)"
+    ),
 }
 
 #: Every file that sends a live order through `IOrderSubmission.submit`.

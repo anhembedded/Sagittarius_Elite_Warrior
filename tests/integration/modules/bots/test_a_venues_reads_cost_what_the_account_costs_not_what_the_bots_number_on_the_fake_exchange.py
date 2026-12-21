@@ -53,7 +53,7 @@ CEILING: dict[tuple[TradingVenue, RefreshScope], int] = {
     (FUTURES, RefreshScope.FACTS): 40,
     (FUTURES, RefreshScope.PLANNER): 27,
     (FUTURES, RefreshScope.FILLS): 11,
-    (SPOT, RefreshScope.FACTS): 430,
+    (SPOT, RefreshScope.FACTS): 350,
     (SPOT, RefreshScope.PLANNER): 50,
     (SPOT, RefreshScope.FILLS): 42,
 }
