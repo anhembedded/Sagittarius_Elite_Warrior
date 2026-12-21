@@ -23,8 +23,8 @@ from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_ven
 
 #: Sleep when there is nothing to do, and the longest sleep: a new bot or a request is noticed within this.
 IDLE_S = 5.0
-#: What a refresh asked for by the tab reads: everything the tab shows for one bot.
-ASKED_ROUND = (ReadKind.FACTS, ReadKind.CANDLES, ReadKind.PLANNER, ReadKind.FILLS)
+#: What a refresh asked for by the tab reads: Connect's needs (`FACTS`, `PLANNER`) before `CANDLES` (`EPIC-047N`).
+ASKED_ROUND = (ReadKind.FACTS, ReadKind.PLANNER, ReadKind.FILLS, ReadKind.CANDLES)
 #: A symbol's candles are synced at most this often, whoever asks and however many bots are on it.
 CANDLES_EVERY_S = 300.0
 #: A host that has just started is busy restoring, reconciling and recovering its bots; the first refresh waits this long.
