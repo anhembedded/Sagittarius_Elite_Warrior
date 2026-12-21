@@ -8,6 +8,8 @@ overlay `ui-presentation-rule.md` §3 forbids. Now the label is a plain one the
 card places in its header row, and this class only measures and writes it.
 """
 
+from contextlib import suppress
+
 from PySide6.QtCore import QElapsedTimer, QEvent, QObject, QTimer
 from PySide6.QtWidgets import QWidget
 
@@ -125,5 +127,6 @@ class ChartFpsMeter(QObject):
     def dispose(self) -> None:
         self._timer.stop()
         for source in self._paint_sources:
-            source.removeEventFilter(self)
+            with suppress(RuntimeError):
+                source.removeEventFilter(self)
         self._paint_sources.clear()

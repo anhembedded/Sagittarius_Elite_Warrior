@@ -38,3 +38,14 @@ def test_the_meter_follows_a_replaced_viewport(qapp) -> None:
 
     assert meter._sampler.sample(1000) == 2.0
     meter.dispose()
+
+
+def test_dispose_ignores_a_deleted_paint_source(qtbot) -> None:
+    """When Qt destroys a parent view before `view.destroyed` runs `shutdown()`,
+    paint sources are already deleted before `ChartFpsMeter.dispose()` runs."""
+    source = QWidget()
+    meter = ChartFpsMeter(source)
+    with qtbot.waitSignal(source.destroyed):
+        source.deleteLater()
+
+    meter.dispose()

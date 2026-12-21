@@ -150,6 +150,7 @@ class BotsPresenter(CommandPresenter):
         self._detail = DetailEffects(
             self._selected, self._model, self._charts, self._backtests, self._account
         )
+        self._select_after_create, self._closed = "", False
         self._refresh_detail = lambda: None if self._closed else self._detail.refresh()
         self._exchange = ExchangeCheck(
             self._queries, self._reads, self._selected, self._refresh_detail
@@ -158,7 +159,6 @@ class BotsPresenter(CommandPresenter):
             self._account, view, self._charts, self._selected, self._refresh_detail
         )
         self._recovery = PlannerRecovery(self._account, self._selected, self._queries)
-        self._select_after_create, self._closed = "", False
         self._reread = single_shot_timer(self, COALESCE_MS, self._queries.bots)
         self._rejudge = single_shot_timer(self, REJUDGE_MS, self._refresh_detail)
         self._clock = BotsClock(
