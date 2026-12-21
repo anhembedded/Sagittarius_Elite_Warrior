@@ -2,8 +2,8 @@
 
 - **Reported:** 2026-12-14 (the author session of PR #763 read the first `gate (Unit)` run's artifact log; the owner asked for it to be recorded)
 - **Severity:** 🟡 P2 — a red `gate (Unit)` on a pull request that does not touch the code; it passed on one re-run, so it costs a re-run and trust in the gate, and it may recur on any PR. No order, position or money is touched.
-- **Status:** Open
-- **Board:** One unit test of the symbol picker (`test_starring_emits_but_does_not_close`) failed once in 20,664 with `Signal source has been deleted` from the bots screen's `set_facts`, a Qt widget deleted in an earlier test still receiving a signal; the cause is not established and the re-run was green.
+- **Status:** Fixed (2026-12-21, PR #806, merge commit `9d3c7e348`)
+- **Board:** Fixed in PR #806 (`9d3c7e348`): `FencedReads` outlived `BotsView`/`BotsViewModel` without disconnecting subscribers and `open_screen` never wired `view.destroyed` to `presenter.shutdown()`; guarded `BotsPresenter._on_read_answered` and `_refresh_detail` with `self._closed`, made `FencedReads.drop_all()` idempotent and disconnect `answered`/`failed`, guarded deleted paint sources in `ChartFpsMeter.dispose()`, and wired `view.destroyed -> presenter.shutdown` in `open_screen`.
 - **Context:** Gate stability → `tests/unit/support/ui_kit/symbol_picker/` (the failing test) and `src/modules/bots/ui/bots_screen/` (`detail_effects.py` → `bots_view_model.py` `set_facts`, the code that raised)
 - **Environment:** GitHub Actions `gate (Unit)`, run 49294091941 on head `6c5241f40d71007dd21962d603c5e1a901f8a71b` of PR #763 (a change to `deploy/linux/sew-key`, its tests and docs only). Offscreen Qt. Local reproduction not attempted.
 
@@ -21,16 +21,22 @@ RuntimeError: Signal source has been deleted
 Expected: a symbol-picker test is isolated from the bots screen; no Qt object from another test receives a signal in it.
 
 ## Root cause
-Not yet established. What the log shows: the exception is raised in the bots screen's code (`BotsViewModel.set_facts`, called from `detail_effects.py`), not in the symbol picker; the failing test only provided the moment a pending Qt event was processed. Suspected, not verified: an earlier test in the same xdist worker leaves a bots-screen view model or widget with a live connection after its `QObject` was deleted, and the event loop run by `qtbot` in this test delivers it. This is the pattern `.claude/rules/pitfalls/ui.md` describes for Qt objects that outlive a test; read it before diagnosing.
+`FencedReads` (`UiThreadRelay`) has no Qt parent and outlives `BotsView`/`BotsViewModel`. In unit tests, `bots_screen_fixtures.open_screen` never connected `view.destroyed` to `presenter.shutdown()`. In addition, `BotsPresenter._on_read_answered` and `_refresh_detail` did not check `self._closed`, and sibling subscribers on `self._reads.answered`/`self._reads.failed` (`BotVenues`, `BotsFailures`, `ExchangeCheck`, `PlanRiskCheck`, `RunFactsCheck`) remained connected after `shutdown()`. Any queued read answer or timer firing after `view`/`model` deletion raised `RuntimeError: Signal source has been deleted` inside whichever unrelated test next spun the Qt event loop (observed on PRs #763, #800, and #805). Sequence diagrams live on PR #806.
 
 ## Fix
-Pending.
+Merged in PR #806 (`9d3c7e348`):
+- `src/modules/bots/ui/bots_screen/bots_presenter.py`: guarded `_on_read_answered` and `_refresh_detail` with `self._closed` (initialized before the `_refresh_detail` lambda; file remains at 400 lines).
+- `src/modules/bots/ui/bots_screen/fenced_reads.py`: made `FencedReads.drop_all()` idempotent (`if self._dropped: return`) and disconnected both `self.answered` and `self.failed` (`with suppress(RuntimeError, TypeError)`).
+- `src/support/charting/chart_card/fps_meter.py`: guarded `source.removeEventFilter(self)` with `with suppress(RuntimeError)` so `view.destroyed -> presenter.shutdown() -> self._charts.close()` does not fail when Qt deletes child paint-source widgets before emitting `view.destroyed`.
+- `tests/unit/modules/bots/ui/bots_screen/bots_screen_fixtures.py`: connected `view.destroyed.connect(presenter.shutdown)` in `open_screen`.
 
 ## Regression test
-Pending: a test, or a guard, that fails for a bots-screen object connected to a signal whose source is deleted, and the symbol-picker test passing with the bots-screen tests run before it in the same worker.
+- `tests/unit/modules/bots/ui/bots_screen/test_bots_presenter_teardown.py`: tests read answer and `_refresh_detail` after `shutdown()`, and `test_destroying_view_shuts_down_presenter_and_disconnects_reads` verifies `view.destroyed -> presenter.shutdown` disconnects `LIST`, `VENUES`, and `failed(FILLS)`.
+- `tests/unit/support/charting/test_fps_meter.py`: `test_dispose_ignores_a_deleted_paint_source`.
 
 ## Verification
-Not run.
+- GitHub Actions run `50820888159` on PR #806 head `e7ae7ef20211fd4caa63a3ef2069d0f3add44dbc`: `gate (Unit)` (`RESULT: PASS`, `FAILED_STEPS: none`), `gate (Rest)` (`RESULT: PASS`, `FAILED_STEPS: none`), `ci-local.ps1 -Full` (`SUCCESS`), `commit-lint` (`SUCCESS`), `CodeQL` (`SUCCESS`).
+- Independent review Rounds 1–3 completed with `Verdict: PASS` on PR #806 (`#issuecomment-7915212160`).
 
 ## Suggested next steps
 Find the first run where it fails: search recent `gate (Unit)` artifact logs for `Signal source has been deleted`; run `tests/unit/modules/bots/ui/bots_screen` followed by `tests/unit/support/ui_kit/symbol_picker` in one process, repeated, with `-p no:randomly` and with the same worker split as CI; read how `detail_effects.py` connects to the view model and whether `shutdown()` or the widget's `destroyed` signal disconnects it (`pitfalls/ui.md`). Do not skip or retry the test (`ci-rule.md` §3).
