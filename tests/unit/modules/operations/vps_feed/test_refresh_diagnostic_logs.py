@@ -9,6 +9,9 @@ from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_re
     SUMMARY_EVERY_READS,
     RefreshReport,
 )
+from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
+    TradingVenue,
+)
 
 from .vps_feed_world import (
     SimulatedClock,
@@ -195,10 +198,6 @@ def test_refresher_step_emits_stale_warning_when_venue_gate_blocks_reads(
 def test_too_dear_warns_again_after_a_successful_venue_read(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
-        TradingVenue,
-    )
-
     report = RefreshReport(ceiling_pct=3.0)
     with caplog.at_level(logging.WARNING, logger="App.Operations.VpsRefresh"):
         report.held(TradingVenue.FUTURES_TESTNET, 60.0, "too_dear")
