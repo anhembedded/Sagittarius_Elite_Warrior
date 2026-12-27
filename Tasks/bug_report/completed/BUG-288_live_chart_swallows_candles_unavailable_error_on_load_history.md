@@ -2,8 +2,8 @@
 
 - **Reported:** 2026-12-27 (user in chat with desktop log from VPS Bots tab, `q4ndgx` and `uc6bf3`, `ETHUSDT`, `1h`)
 - **Severity:** 🟡 P2 — When the VPS link is down and the chart loads history via `HostCandleFeed`, the user sees the generic `"The chart could not be loaded. Try again."` instead of `"Not connected to the host: the chart keeps the candles it has until the link is back."`, and the log records a misleading `WARNING` traceback for an expected offline refusal.
-- **Status:** Open
-- **Board:** `LiveChartCoordinator._run` does not catch `CandlesUnavailableError` around `load_history`, so an offline VPS host feed logs a `WARNING` traceback and replaces `OFFLINE_WORDS` with `"The chart could not be loaded. Try again."`.
+- **Status:** ✅ Fixed (2026-12-27)
+- **Board:** `LiveChartCoordinator._run` missed `CandlesUnavailableError` around `load_history`, logging a `WARNING` traceback and replacing `OFFLINE_WORDS` with `"Try again."`; fixed in PR #809 by catching `CandlesUnavailableError`, logging at `INFO`, routing `reason` to `stream_failed`/`load_failed`, and extracting `_draw_stored_if_available`.
 - **Context:** Live chart display → `src/support/charting/live_chart/` (`LiveChartCoordinator`) and `src/shell/vps_link/host_candle_feed.py` (`HostCandleFeed`)
 - **Environment:** Windows desktop UI (`Qt platform=windows`, `1920x1080`), VPS `42.96.2.248` (`sew.link/1`), `ETHUSDT`, `1h`, commit `5f415f757`.
 
@@ -72,8 +72,4 @@ In `src/support/charting/live_chart/live_chart_coordinator.py`:
 - Green after fix with positive log proof (`-o log_cli=true --log-cli-level=INFO`) → `3 passed in 1.12s`, showing `INFO App.LiveChartCoordinator ... [live-chart] ETHUSDT at 1h is not served: Not connected to the host: the chart keeps the candles it has until the link is back.` and no `WARNING` traceback for `CandlesUnavailableError`.
 - Architecture/live_chart/log_view run: `1289 passed`; only `test_no_new_god_files_appear[tests]` failed because `test_live_chart_coordinator.py` reached 485 lines, resolved by moving the three tests to `test_live_chart_coordinator_unavailable.py`.
 - `ruff check` and `ruff format --check` clean on touched files; mypy 0 errors in touched files (3 Windows-only POSIX errors in unrelated files: `os.geteuid`, `os.sysconf`, `socket.AF_UNIX`).
-- Pending: PR creation and GitHub Actions `ci-local.ps1 -Full`.
-
-## Suggested next steps
-1. Finish commit-tier checks, commit on `fix/bug-288-live-chart-unavailable-history`, push, and open a PR with root cause and mermaid sequences.
-2. Follow up separately on logging `BridgeRefusedError.reason`/`words` in `src/support/wire/desk/desk_link.py` and diagnosing the `q4ndgx` (`spot_mainnet`) refresh pause on the VPS.
+- Merged via PR #809 (`4110b820b`): independent review `Verdict: PASS` (111 Check IDs, 0 Blocking, 0 Should-fix); GitHub Actions `ci-local.ps1 -Full` run `52104964441` PASS (`gate (Unit)`: `21099 passed`, `gate (Rest)`: `1051 passed, 3 skipped`, Sanity `69 passed`, coverage `98%`).

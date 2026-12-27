@@ -2,8 +2,8 @@
 
 - **Reported:** 2026-12-27 (investigating the 10 h candle gap seen in the desktop log at `11:44:16` on VPS bot `q4ndgx`, `spot_mainnet`, `ETHUSDT`)
 - **Severity:** 🟡 P2 — A bot on a venue whose `ACCOUNT` cadence is at or below the 60 s `WeightLedger` window (such as `spot_mainnet`, where `ACCOUNT_DEFAULT_SPOT_S == WINDOW_S == 60`) can enter a silent livelock where `ACCOUNT` runs every 60 s while the bot stops refreshing `FACTS`, `CANDLES`, `PLANNER`, and `FILLS` for hours, leaving the VPS chart candles stale.
-- **Status:** Open
-- **Board:** `ordered_ready_jobs` always puts `ACCOUNT` ahead of all `running` bot rounds regardless of due time, so an `ACCOUNT` charge leaving less room than a slow read needs (e.g. `fills=100` on `ceiling=180`) silently starves the bot for hours.
+- **Status:** ✅ Fixed (2026-12-27)
+- **Board:** `ordered_ready_jobs` always put `ACCOUNT` ahead of bot rounds, silently starving `spot_mainnet` bots when `account_every_spot_s <= WINDOW_S`; fixed in PR #811 by sorting due `ACCOUNT` and bot jobs by `(due_s, tiebreak, key)` and yielding `ACCOUNT` via `has_older_deferred_bot()`.
 - **Context:** VPS background facts/candles refresh → `src/modules/operations/application/vps_refresh_order.py` (`ordered_ready_jobs`) and `src/modules/operations/application/vps_facts_refresher.py` (`FactsRefresher`)
 - **Environment:** VPS `42.96.2.248` (`sew-run`, PID `476270`), `spot_mainnet`, `q4ndgx` (`ETHUSDT`, `AWAITING_RANGE`), `ceiling_pct=3.0` (`ceiling_weight=180`), `account_every_spot_s=60`, commit `4110b820b`.
 
@@ -52,8 +52,4 @@ When `ACCOUNT` charges enough weight into the 60 s `WeightLedger` window (`WINDO
 - Green after fix (positive simulation proof): `account: 51`, `facts: 28`, `fills: 5` over `3600 s`, with both `q4ndgx` (`facts`, `candles`, `planner`, `fills`) and `spot_mainnet` (`account`) running in `[3000 s, 3600 s)`.
 - `tests/unit/modules/operations/vps_feed/` (excluding Windows POSIX `0o600` test `test_the_first_tick_writes_the_file_even_before_any_venue_was_read`) + `tests/unit/architecture/test_god_files_only_shrink.py` + `tests/unit/test_task_board_is_consistent.py` → `96 passed, 1 deselected in 8.96s`.
 - `ruff check` and `ruff format --check` clean on touched files.
-- Pending: PR creation, GitHub Actions `ci-local.ps1 -Full`, and independent review.
-
-## Suggested next steps
-1. Verify touched tests, architecture guards, ruff, commit, push, and open a PR for `BUG-290`.
-2. After merging, update `sew-run` on the VPS (`sudo sew-update`) and verify `q4ndgx` has no further multi-hour `earlier-runs` gaps.
+- Merged via PR #811 (`b9f9c6ea3`): Round-2 independent review `Verdict: PASS` (111 Check IDs, 0 Blocking, 0 Should-fix; Round-1 finding on `<60 s` deferral-gap livelock fixed in `ccd5dddfe` via `has_older_deferred_bot()`); GitHub Actions `ci-local.ps1 -Full` run `52109298870` PASS (coverage `98%`).
