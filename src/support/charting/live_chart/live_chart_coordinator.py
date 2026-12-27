@@ -136,7 +136,7 @@ class LiveChartCoordinator:
         try:
             interval = TimeFrame(interval_str)
             if go_live:
-                report.log(f"Syncing {symbol} data from Binance...")
+                report.log(f"Syncing {symbol} candles...")
                 if not self._sync(symbol, interval, token, report):
                     self._draw_stored_if_available(symbol, interval, report)
                     return
@@ -145,7 +145,7 @@ class LiveChartCoordinator:
                 rows = self._read(symbol, interval)
             else:
                 report.log(
-                    f"Loading {symbol} data from the local database "
+                    f"Loading stored {symbol} candles "
                     "(not live — use Go live to connect)."
                 )
                 rows = self._read(symbol, interval)
