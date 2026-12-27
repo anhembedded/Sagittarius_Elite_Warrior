@@ -4,8 +4,10 @@ must never permanently starve an overdue bot round (like `q4ndgx` on `spot_mainn
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 
+import pytest
 from Sagittarius_Elite_Warrior.src.modules.bots.contracts.i_bot_read_refresh import (
     IBotReadRefresh,
     RefreshOutcome,
@@ -19,6 +21,8 @@ from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_co
     ReadKind,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_order import (
+    QueueSnapshotInput,
+    build_refresh_queue_view,
     ordered_ready_jobs,
 )
 from Sagittarius_Elite_Warrior.src.modules.operations.application.vps_refresh_work import (
@@ -113,14 +117,37 @@ class _SpotSource(IBotReadRefresh):
         return RefreshOutcome(datetime(2026, 12, 27, tzinfo=UTC))
 
 
-def test_account_read_matching_ledger_window_never_starves_overdue_bot_fills() -> None:
+@pytest.mark.parametrize("account_every_spot_s", [30, 45, 59, 60])
+def test_account_read_never_starves_overdue_bot_fills_at_any_legal_cadence(
+    account_every_spot_s: int,
+) -> None:
     clock = _Clock()
     meter = _SpotMeter(clock)
     source = _SpotSource(clock, meter)
-    settings = VpsFeedSettings.judged(120, 3.0, True)
+    settings = replace(
+        VpsFeedSettings.judged(120, 3.0, True),
+        account_every_spot_s=account_every_spot_s,
+    )
     refresher = FactsRefresher(
         source, lambda _venue: meter, settings, clock.monotonic, clock.wall
     )
+    budget = refresher._budget(TradingVenue.SPOT_MAINNET)
+    for _ in range(3):
+        budget.costs.observe(ReadKind.FILLS, 100)
+        budget.costs.observe(ReadKind.ACCOUNT, 90)
+    # Seed the exact deferral-gap state where an account read just consumed 90
+    # weight inside the 60 s window and deferred q4ndgx's fills until expiry.
+    refresher.step()
+    refresher._static_due[TradingVenue.SPOT_MAINNET] = 86400.0
+    refresher._slots["q4ndgx"].queue = [ReadKind.FILLS]
+    refresher._slots["q4ndgx"].due_s = -100.0
+    clock.seconds = 20.0
+    meter.spend(90)
+    budget.ledger.charge(90, 20.0)
+    budget.pace(90, meter.read(), 20.0)
+    refresher._account_due.done(TradingVenue.SPOT_MAINNET, 20.0 + account_every_spot_s)
+    refresher._deferred[("q4ndgx", False)] = 80.0
+    source.calls.clear()
 
     while clock.seconds < 3600.0:
         clock.seconds += max(refresher.step(), 0.01)
@@ -137,12 +164,69 @@ def test_account_read_matching_ledger_window_never_starves_overdue_bot_fills() -
     assert account_calls, "sanity: the venue's account read still ran"
     assert late_account_calls, "sanity: account reads were not starved either"
     assert len(fills_calls) >= 4, (
-        f"q4ndgx fills stalled after {len(fills_calls)} read(s); "
-        f"last 10 calls: {source.calls[-10:]}"
+        f"q4ndgx fills stalled at account_every_spot_s={account_every_spot_s} after "
+        f"{len(fills_calls)} read(s); last 10 calls: {source.calls[-10:]}"
     )
     assert late_bot_calls, (
-        f"q4ndgx was starved during [3000s, 3600s); last 10 calls: {source.calls[-10:]}"
+        f"q4ndgx was starved at account_every_spot_s={account_every_spot_s} during "
+        f"[3000s, 3600s); last 10 calls: {source.calls[-10:]}"
     )
+
+
+def test_account_yields_to_older_bot_deferred_for_ceiling_and_queue_view_matches() -> (
+    None
+):
+    spot = TradingVenue.SPOT_MAINNET
+    futures = TradingVenue.FUTURES_MAINNET
+    targets = {
+        "q4ndgx": RefreshTarget("q4ndgx", spot, "ETHUSDT", exposure=True),
+        "uc6bf3": RefreshTarget("uc6bf3", futures, "ETHUSDT", exposure=True),
+    }
+    slots = {
+        "q4ndgx": Slot(due_s=50.0, queue=[ReadKind.FILLS]),
+        "uc6bf3": Slot(due_s=90.0),
+    }
+    account_due = VenueDues()
+    account_due.done(spot, 80.0)
+    account_due.done(futures, 70.0)
+    deferred = {("q4ndgx", False): 120.0}
+
+    ready = ordered_ready_jobs(
+        targets=targets,
+        asked={},
+        slots=slots,
+        static_due={},
+        account_due=account_due,
+        is_ready=lambda b, _v, a: deferred.get((b, a), 0.0) <= 100.0,
+        is_venue_free=lambda _v: True,
+        now=100.0,
+        round_of=lambda _s: [ReadKind.FACTS],
+        deferred=deferred,
+    )
+    assert [(j.kind, j.venue, j.bot_id) for j in ready] == [
+        (ReadKind.ACCOUNT, futures, ""),
+        (ReadKind.FACTS, futures, "uc6bf3"),
+    ]
+
+    view = build_refresh_queue_view(
+        QueueSnapshotInput(
+            settings=VpsFeedSettings.judged(120, 3.0, True),
+            targets=targets,
+            asked={},
+            slots=slots,
+            static_due={},
+            account_due=account_due,
+            deferred=deferred,
+            budgets={},
+            limits={},
+            held_reasons={},
+            now_mono=100.0,
+            now_wall=1_800_000_100.0,
+        )
+    )
+    assert [(j.kind, j.venue, j.bot_id) for j in view.jobs] == [
+        (j.kind.value, j.venue.value, j.bot_id) for j in ready
+    ]
 
 
 def test_ordered_ready_jobs_breaks_account_vs_bot_order_by_due_time() -> None:
