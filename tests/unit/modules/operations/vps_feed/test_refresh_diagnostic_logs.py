@@ -143,3 +143,73 @@ def test_failing_bot_does_not_emit_duplicate_stale_warning(
 
     assert any("[read-failed]" in r.message for r in caplog.records)
     assert not any("[vps-refresh-stale]" in r.message for r in caplog.records)
+
+
+def test_stale_threshold_uses_interval_multiplier_above_floor(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    report = RefreshReport(ceiling_pct=3.0)
+    with caplog.at_level(logging.INFO, logger="App.Operations.VpsRefresh"):
+        report.sync_bots({"bot1"}, {"bot1"}, now_s=0.0, refresh_interval_s=200.0)
+        report.sync_bots({"bot1"}, {"bot1"}, now_s=999.0, refresh_interval_s=200.0)
+        assert not any("[vps-refresh-stale]" in r.message for r in caplog.records)
+
+        report.sync_bots({"bot1"}, {"bot1"}, now_s=1000.0, refresh_interval_s=200.0)
+
+    stale = [r for r in caplog.records if "[vps-refresh-stale]" in r.message]
+    assert len(stale) == 1 and "1000 s" in stale[0].message
+
+
+def test_leaving_and_reentering_exposed_resets_stale_timer(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    report = RefreshReport(ceiling_pct=3.0)
+    with caplog.at_level(logging.INFO, logger="App.Operations.VpsRefresh"):
+        report.sync_bots({"bot1"}, {"bot1"}, now_s=0.0, refresh_interval_s=120.0)
+        report.sync_bots({"bot1"}, set(), now_s=500.0, refresh_interval_s=120.0)
+        report.sync_bots({"bot1"}, {"bot1"}, now_s=600.0, refresh_interval_s=120.0)
+        report.sync_bots({"bot1"}, {"bot1"}, now_s=1199.0, refresh_interval_s=120.0)
+        assert not any("[vps-refresh-stale]" in r.message for r in caplog.records)
+
+        report.sync_bots({"bot1"}, {"bot1"}, now_s=1200.0, refresh_interval_s=120.0)
+
+    stale = [r for r in caplog.records if "[vps-refresh-stale]" in r.message]
+    assert len(stale) == 1 and "600 s" in stale[0].message
+
+
+def test_refresher_step_emits_stale_warning_when_venue_gate_blocks_reads(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    clock = SimulatedClock()
+    venue = SimulatedVenue(clock, closed_by_hand=True)
+    source = SimulatedSource(venue, bots=1)
+    refresher = refresher_for(source)
+
+    with caplog.at_level(logging.INFO, logger="App.Operations.VpsRefresh"):
+        drive(refresher, clock, 620)
+
+    stale = [r for r in caplog.records if "[vps-refresh-stale]" in r.message]
+    assert len(stale) == 1 and "bot000" in stale[0].message
+
+
+def test_too_dear_warns_again_after_a_successful_venue_read(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from Sagittarius_Elite_Warrior.src.support.binance_gateway.contracts.trading_venue import (
+        TradingVenue,
+    )
+
+    report = RefreshReport(ceiling_pct=3.0)
+    with caplog.at_level(logging.WARNING, logger="App.Operations.VpsRefresh"):
+        report.held(TradingVenue.FUTURES_TESTNET, 60.0, "too_dear")
+        report.held(TradingVenue.FUTURES_TESTNET, 60.0, "too_dear")
+        report.read(
+            TradingVenue.FUTURES_TESTNET.value,
+            "account",
+            "",
+            "2026-12-27T12:00:00Z",
+        )
+        report.held(TradingVenue.FUTURES_TESTNET, 60.0, "too_dear")
+
+    ceiling = [r for r in caplog.records if "[ceiling]" in r.message]
+    assert len(ceiling) == 2

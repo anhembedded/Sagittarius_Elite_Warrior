@@ -185,6 +185,8 @@ class RefreshReport:
                     "[vps-refresh] %s: facts read resumed after stale period [vps-refresh-recovered]",
                     key,
                 )
+        if kind in ("static", "account"):
+            self._too_dear = {v for v in self._too_dear if v.value != key}
         if self._failing.pop(slot, None) is not None:
             logger.info("[vps-refresh] %s %s: reading again", key, kind)
         logger.debug(
