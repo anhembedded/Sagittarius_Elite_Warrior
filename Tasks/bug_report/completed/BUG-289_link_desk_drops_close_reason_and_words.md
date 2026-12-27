@@ -2,8 +2,8 @@
 
 - **Reported:** 2026-12-27 (user in chat with desktop log from VPS Bots tab)
 - **Severity:** 🟢 P3 — When the host's bridge closes a session with `BridgeRefusedError` (or any other `LinkError`), the desktop log records only the class name, hiding the refusal reason (`internal`, `bad_json`, `line_too_long`, etc.) and sentence needed to diagnose why the link ended and stayed closed.
-- **Status:** Open
-- **Board:** `DeskLink.on_closed` logs only `type(reason).__name__`, discarding `reason.words` (which already carries `BridgeRefusedError.reason` and the safe message).
+- **Status:** ✅ Fixed (2026-12-27)
+- **Board:** `DeskLink.on_closed` logged only `type(reason).__name__`, discarding `reason.words` and refusal codes; fixed in PR #810 by logging sanitized single-line bounded `reason.words` in `_close_detail`, `_refusal`, and `_reason_of`.
 - **Context:** Remote VPS link → `src/support/wire/desk/desk_link.py` (`DeskLink.on_closed`)
 - **Environment:** Windows desktop UI connected to VPS `42.96.2.248` (`sew.link/1`), commit `4110b820b`.
 
@@ -40,8 +40,4 @@ In `src/support/wire/desk/desk_link.py` (`DeskLink.on_closed`):
 - Red before fix: `pytest tests/unit/support/wire/desk/test_desk_link.py -k "bridge_refusal_logs" -q` → `1 failed, 14 deselected in 1.00s` (`AssertionError: assert '(internal)' in '[link-desk] closed: BridgeRefusedError (0 calls unanswered)'`).
 - Green after fix with positive log proof (`-o log_cli=true --log-cli-level=INFO`): `pytest tests/unit/support/wire/desk/ tests/unit/support/log_view/test_the_log_template_catalogue_is_current.py tests/unit/architecture/test_god_files_only_shrink.py tests/unit/test_task_board_is_consistent.py -q` → `116 passed in 17.75s`. Logged `INFO App.LinkDesk:desk_link.py:207 [link-desk] closed: VersionDifferenceError: ...` and `LinkLostError: ...` and `desktop (0 calls unanswered)` with the existing template unchanged.
 - `ruff check` and `ruff format --check` clean on touched files.
-- Pending: PR creation, GitHub Actions `ci-local.ps1 -Full`, and independent review.
-
-## Suggested next steps
-1. Verify green with positive log proof, run touched tests and commit-tier checks, push, and open a PR for `BUG-289`.
-2. Note: if a live `BridgeRefusedError` recurs, the new log line will identify the exact refusal code so a targeted fix can follow.
+- Merged via PR #810 (`c80d0f9ec`): Round-2 independent review `Verdict: PASS` (111 Check IDs, 0 Blocking, 0 Should-fix; Round-1 finding on newline/control-char sanitization and `reason` bounding fixed in `4247a409d`); GitHub Actions `ci-local.ps1 -Full` run `52108610356` PASS (coverage `98%`).
