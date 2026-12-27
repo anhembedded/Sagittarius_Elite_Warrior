@@ -199,9 +199,12 @@ class DeskLink(IDeskListener):
             item.future.set_exception(
                 CommandInFlightLostError(item.command_id) if item.command_id else lost
             )
+        detail = (
+            "desktop" if reason is None else f"{type(reason).__name__}: {reason.words}"
+        )
         logger.info(
             "[link-desk] closed: %s (%d calls unanswered)",
-            "desktop" if reason is None else type(reason).__name__,
+            detail,
             len(pending),
         )
         self._on_closed(reason)

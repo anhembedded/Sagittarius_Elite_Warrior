@@ -273,3 +273,32 @@ def test_a_read_whose_write_raised_is_a_plain_lost_link(host: BridgeHost) -> Non
         rig.link.call("snapshot")
 
     assert not isinstance(lost.value, CommandInFlightLostError)
+
+
+def test_a_bridge_refusal_logs_its_reason_and_words_on_close(
+    host: BridgeHost, caplog
+) -> None:
+    """`BUG-289`: logging only `type(reason).__name__` threw away why the bridge
+    ended the session (`internal`, `bad_json`, `line_too_long`, etc.)."""
+    rig, transport = _up(host)
+
+    with caplog.at_level("INFO", logger="App.LinkDesk"):
+        transport.host_says(
+            {
+                "type": "refused",
+                "reason": "internal",
+                "differs": [],
+                "words": "the bridge failed on an unforeseen error",
+            }
+        )
+        assert rig.closed.wait(BOUND_S)
+
+    lines = [
+        r.getMessage()
+        for r in caplog.records
+        if "[link-desk] closed:" in r.getMessage()
+    ]
+    assert len(lines) == 1
+    assert "BridgeRefusedError" in lines[0]
+    assert "(internal)" in lines[0]
+    assert "the bridge failed on an unforeseen error" in lines[0]
