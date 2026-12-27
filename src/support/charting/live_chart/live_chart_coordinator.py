@@ -138,7 +138,7 @@ class LiveChartCoordinator:
             if go_live:
                 report.log(f"Syncing {symbol} data from Binance...")
                 if not self._sync(symbol, interval, token, report):
-                    self._draw(symbol, interval, self._read(symbol, interval), report)
+                    self._draw_stored_if_available(symbol, interval, report)
                     return
                 if token.is_cancelled():
                     return
@@ -156,6 +156,16 @@ class LiveChartCoordinator:
                 return
             if go_live:
                 self._start_stream(symbol, interval, report)
+        except CandlesUnavailableError as refusal:
+            reason = refusal.reason
+            logger.info(
+                "[live-chart] %s at %s is not served: %s",
+                symbol,
+                interval_str,
+                reason,
+            )
+            failed = report.stream_failed if go_live else report.load_failed
+            failed(reason, failure_detail(refusal))
         except Exception as exc:
             logger.warning("[live-chart] load of %s failed", symbol, exc_info=True)
             report.stream_failed(
@@ -278,6 +288,23 @@ class LiveChartCoordinator:
 
     def _read(self, symbol: str, interval: TimeFrame) -> list:
         return list(self._feed.load_history(symbol, interval, HISTORY_CANDLE_LIMIT))
+
+    def _draw_stored_if_available(
+        self, symbol: str, interval: TimeFrame, report: _Reporter
+    ) -> None:
+        """Best-effort draw after `_sync` already reported failure; an unavailable
+        history read must not overwrite `_sync`'s notice (`BUG-288`)."""
+        try:
+            rows = self._read(symbol, interval)
+        except CandlesUnavailableError as refusal:
+            logger.info(
+                "[live-chart] %s at %s is not served: %s",
+                symbol,
+                interval.value,
+                refusal.reason,
+            )
+            return
+        self._draw(symbol, interval, rows, report)
 
     def _draw(
         self, symbol: str, interval: TimeFrame, ordered: list, report: _Reporter
