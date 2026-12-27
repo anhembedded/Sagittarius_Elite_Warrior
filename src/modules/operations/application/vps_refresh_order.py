@@ -117,20 +117,26 @@ def ordered_ready_jobs(
     for venue, due in sorted(static_due.items(), key=lambda item: item[1]):
         if due <= now and is_venue_free(venue):
             jobs.append(Job(ReadKind.STATIC, venue))
-    account = account_due.next_due(now, is_venue_free)
-    if account is not None:
-        jobs.append(Job(ReadKind.ACCOUNT, account))
-    running = sorted(
-        (slot.due_s, bot_id)
-        for bot_id, slot in slots.items()
-        if bot_id in targets
-        and (slot.queue or slot.due_s <= now)
-        and is_ready(bot_id, targets[bot_id].venue, False)
-    )
-    for _due_s, bot_id in running:
-        slot = slots[bot_id]
-        kind = slot.queue[0] if slot.queue else round_of(slot)[0]
-        jobs.append(Job(kind, targets[bot_id].venue, bot_id))
+    # Order due account reads and ready bot rounds together by due time so a
+    # frequent/heavy account read cannot starve an overdue bot round (`BUG-290`).
+    # Exact ties keep account first (preserving startup and asked-refresh order).
+    scheduled: list[tuple[float, int, str, Job]] = [
+        (due, 0, venue.value, Job(ReadKind.ACCOUNT, venue))
+        for venue, due in account_due.due_map().items()
+        if due <= now and is_venue_free(venue)
+    ]
+    for bot_id, slot in slots.items():
+        if (
+            bot_id in targets
+            and (slot.queue or slot.due_s <= now)
+            and is_ready(bot_id, targets[bot_id].venue, False)
+        ):
+            kind = slot.queue[0] if slot.queue else round_of(slot)[0]
+            scheduled.append(
+                (slot.due_s, 1, bot_id, Job(kind, targets[bot_id].venue, bot_id))
+            )
+    scheduled.sort(key=lambda item: (item[0], item[1], item[2]))
+    jobs.extend(job for _due_s, _tie, _key, job in scheduled)
     return tuple(jobs)
 
 

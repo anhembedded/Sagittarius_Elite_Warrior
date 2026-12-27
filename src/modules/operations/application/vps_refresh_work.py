@@ -103,15 +103,6 @@ class VenueDues:
         venues = {target.venue for target in targets}
         self._due = {venue: self._due.get(venue, first_s) for venue in venues}
 
-    def next_due(
-        self, now: float, is_free: Callable[[TradingVenue], bool]
-    ) -> TradingVenue | None:
-        """The venue most overdue whose weight allows a read now."""
-        for venue, due in sorted(self._due.items(), key=lambda item: item[1]):
-            if due <= now and is_free(venue):
-                return venue
-        return None
-
     def done(self, venue: TradingVenue, next_s: float) -> None:
         self._due[venue] = next_s
 
