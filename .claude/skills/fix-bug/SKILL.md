@@ -19,7 +19,9 @@ flowchart TD
     AtomicCommit --> CaseStudyCheck{"Did bug escape CI gate?"}
     CaseStudyCheck -- Yes --> CaseStudy["Document in Docs/CASE_STUDIES/"] --> BoardSync
     CaseStudyCheck -- No --> BoardSync["6. Bug Board & Ticket Sync<br/>Update bug report in Tasks/bug_report/"]
-    BoardSync --> Done(["Done"])
+    BoardSync --> Review["7. PR & Independent Review<br/>Push, open PR, spawn reviewer at push"]
+    Review --> Merge["8. Merge Once Green & PASS<br/>ci-local.ps1 -Full green + Verdict: PASS"]
+    Merge --> Done(["Done"])
 ```
 
 ## 2. Architectural Mindset & Anti-Hotfix Mandate
@@ -69,3 +71,11 @@ flowchart TD
 
 - Supply the verified root cause, architectural fix description, and execution proof back to the bug report under `Tasks/bug_report/incomplete/`.
 - Lifecycle management, unique ID allocation, Bug Board synchronization, and ticket resolution remain strictly governed by `.claude/rules/create-bug-report-rule.md`.
+
+## 9. Pull Request, Independent Review & Merge
+
+- Push the fix branch once commit-tier checks pass (`.claude/rules/ci-rule.md` §1, "Bug fix") and open a pull request with the required sections (`Root cause`, `Corrective action`, `Sequence: before`, `Sequence: after`, `Design`) per `.claude/rules/fix-bug-rule.md` §6.1–§6.2.
+- **Spawn the independent reviewer at push — never wait on `ci-local.ps1 -Full` first.** Follow `.claude/ONBOARDING.md` §7's Reviewer Protocol (separate session running `.claude/skills/pr-review/SKILL.md` with the full rubric and Coverage Disclosure table); the author session never reviews its own fix.
+- Re-review rounds return to that same reviewer session after addressing any Blocking or Should-fix findings (`ONBOARDING.md` §7).
+- Merge to `master-warrior` only after required CI checks (`ci-local.ps1 -Full`, `commit-lint`) are green on the PR head SHA (job logs inspected, never badge alone) **and** the independent review reports `Verdict: PASS`.
+- Close the bug report by moving it to `Tasks/bug_report/completed/` once verified (`.claude/rules/create-bug-report-rule.md` §4).
