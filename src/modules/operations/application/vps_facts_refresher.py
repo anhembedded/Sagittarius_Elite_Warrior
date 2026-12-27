@@ -192,6 +192,7 @@ class FactsRefresher(IFactsRefreshRequests):
             is_venue_free=lambda v: self._venue_free(v, now),
             now=now,
             round_of=self._round_of,
+            deferred=self._deferred,
         )
         if not jobs:
             return None
