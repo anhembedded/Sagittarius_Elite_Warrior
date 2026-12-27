@@ -19,6 +19,9 @@ logger = logging.getLogger("App.Operations.VpsRefresh")
 
 #: A summary line every this many reads.
 SUMMARY_EVERY_READS = 50
+#: An exposed bot silent past `max(interval * multiplier, floor)` logs one stale WARNING.
+STALE_MULTIPLIER = 5
+STALE_FLOOR_S = 600.0
 
 
 @dataclass(slots=True)
@@ -65,9 +68,18 @@ class RefreshReport:
         self._booted = False
         self._seen_bots: set[str] = set()
         self._asked_traces: dict[str, AskedRoundTrace] = {}
+        self._last_facts_at: dict[str, float] = {}
+        self._stale_warned: set[str] = set()
 
-    def sync_bots(self, bot_ids: set[str]) -> None:
-        """Log newly added bots after startup and drop traces for deleted bots (`D5`)."""
+    def sync_bots(
+        self,
+        bot_ids: set[str],
+        exposed_ids: set[str] | None = None,
+        now_s: float | None = None,
+        refresh_interval_s: float = 0.0,
+    ) -> None:
+        """Log newly added bots after startup, drop traces for deleted bots (`D5`),
+        and warn once when an exposed bot goes stale without a fresh `facts` read."""
         if self._booted:
             for bot_id in sorted(bot_ids - self._seen_bots):
                 self.bot_known(bot_id)
@@ -76,6 +88,30 @@ class RefreshReport:
         self._seen_bots = set(bot_ids)
         for gone in self._asked_traces.keys() - bot_ids:
             del self._asked_traces[gone]
+        if exposed_ids is not None and now_s is not None:
+            self._check_stale(exposed_ids, now_s, refresh_interval_s)
+
+    def _check_stale(
+        self, exposed_ids: set[str], now_s: float, refresh_interval_s: float
+    ) -> None:
+        for gone in self._last_facts_at.keys() - exposed_ids:
+            del self._last_facts_at[gone]
+            self._stale_warned.discard(gone)
+        threshold = max(refresh_interval_s * STALE_MULTIPLIER, STALE_FLOOR_S)
+        for bot_id in sorted(exposed_ids):
+            last = self._last_facts_at.setdefault(bot_id, now_s)
+            age_s = now_s - last
+            if (
+                age_s >= threshold
+                and bot_id not in self._stale_warned
+                and f"{bot_id}/facts" not in self._failing
+            ):
+                self._stale_warned.add(bot_id)
+                logger.warning(
+                    "[vps-refresh] %s: no fresh facts read for %.0f s [vps-refresh-stale]",
+                    bot_id,
+                    age_s,
+                )
 
     def start_asked(self, bot_id: str, now_s: float) -> None:
         self._asked_traces[bot_id] = AskedRoundTrace(queued_at_s=now_s)
@@ -121,7 +157,14 @@ class RefreshReport:
             outcome,
         )
 
-    def read(self, key: str, kind: str, problem: str, read_at: object) -> None:
+    def read(
+        self,
+        key: str,
+        kind: str,
+        problem: str,
+        read_at: object,
+        now_s: float | None = None,
+    ) -> None:
         """One read of `kind` for `key` (a bot id or a venue) ended: `problem` is empty when it was read."""
         slot = f"{key}/{kind}"
         if problem:
@@ -134,6 +177,14 @@ class RefreshReport:
                     problem,
                 )
             return
+        if kind == "facts" and now_s is not None:
+            self._last_facts_at[key] = now_s
+            if key in self._stale_warned:
+                self._stale_warned.discard(key)
+                logger.info(
+                    "[vps-refresh] %s: facts read resumed after stale period [vps-refresh-recovered]",
+                    key,
+                )
         if self._failing.pop(slot, None) is not None:
             logger.info("[vps-refresh] %s %s: reading again", key, kind)
         logger.debug(
@@ -142,6 +193,8 @@ class RefreshReport:
 
     def forget(self, bot_id: str) -> None:
         """The bot is gone: its failures are not worth remembering."""
+        self._last_facts_at.pop(bot_id, None)
+        self._stale_warned.discard(bot_id)
         for key in [k for k in self._failing if k.startswith(f"{bot_id}/")]:
             del self._failing[key]
 

@@ -948,6 +948,8 @@
 ["ss", "[vps-refresh] ", " ", ": reading again"],
 ["sfs", "[vps-refresh] ", " held for ", " s (", ")"],
 ["ddff", "[vps-refresh] ", " reads for the tab spent ", " weight in ", " s since the last line (ceiling ", " % of the venue's minute) [vps-refresh-summary]"],
+["s", "[vps-refresh] ", ": facts read resumed after stale period [vps-refresh-recovered]"],
+["sf", "[vps-refresh] ", ": no fresh facts read for ", " s [vps-refresh-stale]"],
 ["s", "[vps-refresh] ", ": one read costs more than the weight ceiling allows; the refresh waits. Raise operations.vps_facts_weight_ceiling_pct (at most 10) or lower the load [ceiling]"],
 ["sfss", "[vps-refresh] ", ": queued ", " s ago; ", "; ", " [vps-refresh-asked]"],
 ["s", "[vps-refresh] ", ": the venue's weight is not measured, so the ceiling cannot be held; nothing is read there [unmeasured]"],

@@ -158,11 +158,13 @@ class FactsRefresher(IFactsRefreshRequests):
         with self._state.lock:
             self._state.known = dict(targets)
             self._state.pending = [b for b in self._state.pending if b in targets]
-        self._report.sync_bots(set(targets.keys()))
-        for gone in self._asked.keys() - targets.keys():
-            del self._asked[gone]
         exposed = [t for t in targets.values() if t.exposure]
-        for gone in self._slots.keys() - {t.bot_id for t in exposed}:
+        ids = {t.bot_id for t in exposed}
+        self._report.sync_bots(
+            set(targets), ids, now, self._settings.refresh_interval_s
+        )
+        self._asked = {b: q for b, q in self._asked.items() if b in targets}
+        for gone in self._slots.keys() - ids:
             del self._slots[gone]
             self._report.forget(gone)
         newcomers = [t for t in exposed if t.bot_id not in self._slots]
@@ -329,15 +331,11 @@ class FactsRefresher(IFactsRefreshRequests):
         if job.kind is ReadKind.FACTS and outcome.read_at is not None:
             with self._state.lock:
                 self._state.last_read[job.bot_id] = Read(self._clock(), outcome.read_at)
-        self._report.read(key, job.kind.value, outcome.problem, outcome.read_at)
+        self._report.read(key, job.kind.value, outcome.problem, outcome.read_at, now)
 
     def _advance(self, job: Job, outcome: RefreshOutcome, now: float) -> None:
-        """The read is done, well or badly: the round moves on, or ends when its facts could not be read."""
-        self._advance_over(
-            job,
-            now,
-            facts_failed=job.kind is ReadKind.FACTS and outcome.read_at is None,
-        )
+        failed = job.kind is ReadKind.FACTS and outcome.read_at is None
+        self._advance_over(job, now, facts_failed=failed)
 
     def _advance_over(
         self, job: Job, now: float, *, facts_failed: bool = False
