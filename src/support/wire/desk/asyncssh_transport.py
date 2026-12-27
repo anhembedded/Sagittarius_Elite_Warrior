@@ -230,5 +230,5 @@ def _missing_file_error(profile: LinkProfile, failure: FileNotFoundError) -> Lin
 
 
 def _reason_of(failure: BaseException) -> str:
-    text = str(failure).strip()
+    text = " ".join(str(failure).split())
     return text[:120] if text else type(failure).__name__

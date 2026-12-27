@@ -295,8 +295,8 @@ def _timings_of(message: dict[str, object]) -> LinkTimings:
 
 
 def _refusal(message: dict[str, object]) -> LinkError:
-    words = str(message.get("words", ""))[:300]
-    reason = str(message.get("reason", ""))
+    words = " ".join(str(message.get("words", "")).split())[:300]
+    reason = " ".join(str(message.get("reason", "")).split())[:64]
     if reason == "incompatible":
         return VersionDifferenceError(words)
     return BridgeRefusedError(reason, words)

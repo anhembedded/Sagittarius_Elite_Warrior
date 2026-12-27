@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -54,6 +55,20 @@ logger = logging.getLogger("App.LinkDesk")
 READ_SLICE_S: Final = 0.1
 DEFAULT_CALL_TIMEOUT_S: Final = 10.0
 #: Past the bridge's own `wait_s` for a command: it answers by then, or the link is in trouble.
+_SINGLE_LINE = re.compile(r"[\x00-\x1f\x7f]+")
+_WORDS_LIMIT: Final = 360
+
+
+def _single_line(text: str) -> str:
+    return " ".join(_SINGLE_LINE.sub(" ", text).split())[:_WORDS_LIMIT]
+
+
+def _close_detail(reason: LinkError | None) -> str:
+    if reason is None:
+        return "desktop"
+    return f"{type(reason).__name__}: {_single_line(reason.words)}"
+
+
 COMMAND_GRACE_S: Final = 5.0
 
 
@@ -201,7 +216,7 @@ class DeskLink(IDeskListener):
             )
         logger.info(
             "[link-desk] closed: %s (%d calls unanswered)",
-            "desktop" if reason is None else type(reason).__name__,
+            _close_detail(reason),
             len(pending),
         )
         self._on_closed(reason)

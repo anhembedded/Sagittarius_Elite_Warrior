@@ -273,3 +273,62 @@ def test_a_read_whose_write_raised_is_a_plain_lost_link(host: BridgeHost) -> Non
         rig.link.call("snapshot")
 
     assert not isinstance(lost.value, CommandInFlightLostError)
+
+
+def test_a_bridge_refusal_logs_its_reason_and_words_on_close(
+    host: BridgeHost, caplog
+) -> None:
+    """`BUG-289`: logging only `type(reason).__name__` threw away why the bridge
+    ended the session (`internal`, `bad_json`, `line_too_long`, etc.)."""
+    rig, transport = _up(host)
+
+    with caplog.at_level("INFO", logger="App.LinkDesk"):
+        transport.host_says(
+            {
+                "type": "refused",
+                "reason": "internal",
+                "differs": [],
+                "words": "the bridge failed on an unforeseen error",
+            }
+        )
+        assert rig.closed.wait(BOUND_S)
+
+    lines = [
+        r.getMessage()
+        for r in caplog.records
+        if "[link-desk] closed:" in r.getMessage()
+    ]
+    assert len(lines) == 1
+    assert "BridgeRefusedError" in lines[0]
+    assert "(internal)" in lines[0]
+    assert "the bridge failed on an unforeseen error" in lines[0]
+
+
+def test_a_refusal_with_newlines_and_long_reason_logs_one_bounded_line(
+    host: BridgeHost, caplog
+) -> None:
+    """`BUG-289` review finding: control chars, newlines, and an unbounded `reason`
+    in a host refusal must not inject fake log lines or break single-line matching."""
+    rig, transport = _up(host)
+
+    with caplog.at_level("INFO", logger="App.LinkDesk"):
+        transport.host_says(
+            {
+                "type": "refused",
+                "reason": "x" * 500 + "\nFAKE",
+                "differs": [],
+                "words": "bad\r\n2026-12-27 - App.LinkDesk - ERROR - injected\x00tail",
+            }
+        )
+        assert rig.closed.wait(BOUND_S)
+
+    lines = [
+        r.getMessage()
+        for r in caplog.records
+        if "[link-desk] closed:" in r.getMessage()
+    ]
+    assert len(lines) == 1
+    assert "\n" not in lines[0] and "\r" not in lines[0] and "\x00" not in lines[0]
+    assert "x" * 64 in lines[0] and "x" * 65 not in lines[0]
+    assert "FAKE" not in lines[0]
+    assert "injected" in lines[0]
