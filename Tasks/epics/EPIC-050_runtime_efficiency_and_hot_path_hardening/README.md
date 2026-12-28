@@ -36,13 +36,14 @@
 | [EPIC-050D](incomplete/EPIC-050D_chart_gap_reload_guard_and_same_symbol_card_reuse.md) | Stop pointless `[chart-gap]` reloads on `HostCandleFeed` and evaluate `ChartCard` reuse across same-symbol switches | Elite | None | 🟡 | Planned |
 | [EPIC-050F](incomplete/EPIC-050F_design_incremental_volume_and_non_candle_live_updates.md) | Design incremental `VolumeItem` ticks, non-candlestick live fast-path, and prepend LOD updates | Elite | None | 🟡 | Planned |
 | [EPIC-050E](incomplete/EPIC-050E_design_core_grid_batch_cancel_stop_reads_and_retry.md) | Design safe batch cancel, redundant Stop read elimination, `fsync` cost, and worker retry-sleep decoupling | Elite | None | 🔴 | Planned |
+| [EPIC-050H](incomplete/EPIC-050H_final_design_and_epic_review.md) | Independent review of `EPIC-050` designs, safety invariants, and final exit criteria | Elite | `050A`–`050G` | 🟢 | Planned (Draft) |
 
 ## 4. Phase exit criteria
 | Phase | Required outcome | Evidence required to close |
 | :--- | :--- | :--- |
 | Wave 1 — Low-risk UI & VPS wins (`050A`, `050B`, `050G`) | `BotLogPanel` batches updates, `HostLineBar` skips unchanged redraws, `ACCOUNT` has cooldown on asked refreshes, idle queue-view skips redundant rebuilds, and SQLite handle reuse has a written verdict | Merged PRs with green `ci-local.ps1 -Full`, independent review `Verdict: PASS`, and unit tests proving each metric above |
 | Wave 2 — Charting & Candle sync (`050C`, `050D`, `050F`) | Designs locked for candle sync cadence / weight accounting and incremental chart rendering; `[chart-gap]` no longer loops on unchanged `HostCandleFeed` shards | Design records under `decisions/` plus merged execution PR(s) with green CI and unit tests |
-| Wave 3 — Core trading execution (`050E`) | Decision record settles batch cancel (`origClientOrderIdList`), Stop second-`register()` skip, `ExchangeCallPolicy` retry sleep impact, `fsync` cost, and `GridReconciler` history overlap | Decision record reviewed against real-money invariants; follow-up Execution PRs split per change with full unit/sanity verification |
+| Wave 3 — Core trading execution & final review (`050E`, `050H`) | Decision record settles batch cancel (`origClientOrderIdList`), Stop second-`register()` skip, `ExchangeCallPolicy` retry sleep impact, `fsync` cost, and `GridReconciler` history overlap; fresh reviewer session (`050H`) audits all designs and exit evidence | Decision record reviewed against real-money invariants; `EPIC-050H` records `Verdict: PASS` across all decision records and measurable goals |
 
 ## 5. Out of scope
 - Disabling or weakening `run_once` order submission, `EXIT_GUARD` reserve ratios, `BUG-266` crash-safety guarantees, or `other_active_bot` exclusive symbol leases.
@@ -51,4 +52,5 @@
 - Live VPS service updates or `fail2ban` hardening (already completed separately).
 
 ## Notes (newest first)
+- **2026-12-29** — Added `EPIC-050H` (`Task type: Review`, Draft) for the independent final review of all `EPIC-050` designs, invariants, and exit evidence.
 - **2026-12-29** — Epic scaffolded at `e1031b44c` capturing all verified VPS, bridge, charting, core trading, and UI efficiency findings.
