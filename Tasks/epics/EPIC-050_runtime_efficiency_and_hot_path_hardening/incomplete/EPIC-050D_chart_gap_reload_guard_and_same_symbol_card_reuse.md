@@ -4,7 +4,7 @@
 **Task type:** Execution
 **Reasoning demand:** Medium — needs careful handling of `stream_owner`, `BotOverlay`, `older_candles`, and `CandleGapWatch` across timeframe/bot switches.
 **Readiness:** Draft — confirm whether `ChartCard` reuse is worth the ownership/lifecycle complexity before implementation; the `[chart-gap]` guard portion has clear requirements.
-**Source:** Owner request (2026-12-29): *"tui nghĩ là chỉ cần dùng 1 chart cho các bot cùng symboy cùng sàn thui kiẻm tra, tui sợ mỗi bot 1 chart thì ko tối ưu"* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"*
+**Source:** Owner request (2026-12-29): *"tui nghĩ là chỉ cần dùng 1 chart cho các bot cùng symboy cùng sàn thui kiẻm tra, tui sợ mỗi bot 1 chart thì ko tối ưu"* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"* — "I think we only need 1 chart for bots with the same symbol and venue; check if 1 chart per bot is suboptimal." / "Create one epic task for everything you discovered."
 **Risk:** 🟡 — touches `LiveCandleChart` lifecycle (`BUG-150`, `BUG-172`, `BUG-286`, `BUG-288`) and `BotChartHost` ownership.
 **Complexity:** M — spans `candle_gap_watch.py`, `live_candle_chart.py`, and `bot_chart_host.py`.
 **Epic:** [../README.md](../README.md)

@@ -19,7 +19,7 @@
 | :--- | :-: | :-: |
 | `BotLogPanel` full `setPlainText()` calls per 100-line VPS log chunk | 100 calls (1 per line, resets scroll to bottom) | 1 batched update per chunk (preserves scroll when user scrolled up) |
 | `HostLineBar` redundant `show_notice()` + `line_drawn` emissions when unchanged | 1/s unconditionally | 0 while `(kind, text, ok)` is unchanged |
-| `ACCOUNT` pulls on back-to-back asked refreshes on one venue | 0 s cooldown (pulled on every bot click) | Cooldown matching or derived from `ASKED_STATIC_MIN_S` (`300 s`) |
+| `ACCOUNT` pulls on back-to-back asked refreshes on one venue | 0 s cooldown (pulled on every bot click) | Cooldown decided and applied without breaking `BOT-241` E6 (`Draft` in `050B`) |
 | `ExchangeBotReadRefresh._sync_candles()` requests per symbol per 300 s | All 5 `DEFAULT_CHART_TIMEFRAMES` (`1m, 5m, 15m, 1h, 1d`), `CANDLES_BACK = 1000`, flat 50 weight | Timeframe-aware cadence (long bars not re-synced every 5 min) + reviewed weight accounting |
 | `[chart-gap]` reloads on `HostCandleFeed` when switching timeframes or shard is stale | Repeats on every timeframe switch; re-reads unchanged stale shard | At most 1 reload per unseen gap timestamp; no pointless loop when host shard is unchanged |
 | `GridStopSequence.run()` calls when 0 open tagged orders exist | 2× `register()`, 2× `tagged_open_orders()` | 1× `register()` when step 2 found 0 open orders; design locked for batch cancel & retry decoupling |
@@ -30,11 +30,11 @@
 | Id | Task | Repo | Depends on | Risk | Status |
 | :--- | :--- | :--- | :--- | :-: | :--- |
 | [EPIC-050A](incomplete/EPIC-050A_coalesce_bot_log_and_guard_host_line.md) | Coalesce `BotLogPanel` renders and guard `HostLineBar` no-op refreshes | Elite | None | 🟢 | Planned |
-| [EPIC-050B](incomplete/EPIC-050B_account_refresh_cooldown_and_idle_queue_view.md) | Add `ACCOUNT` cooldown in `FactsRefresher._take_requests()` and skip idle queue-view rebuilds | Elite | None | 🟢 | Planned |
+| [EPIC-050B](incomplete/EPIC-050B_account_refresh_cooldown_and_idle_queue_view.md) | Add `ACCOUNT` cooldown in `FactsRefresher._take_requests()` and skip idle queue-view rebuilds | Elite | None | 🟢 | Planned (Draft) |
 | [EPIC-050G](incomplete/EPIC-050G_evaluate_readonly_candle_shard_connection_reuse.md) | Design/evaluate read-only SQLite handle reuse in `ReadOnlyCandleShards` | Elite | None | 🟢 | Planned |
 | [EPIC-050H](incomplete/EPIC-050H_review_wave1_ui_and_vps.md) | Independent review of Wave 1 (`050A`, `050B`, `050G`) | Elite | `050A`, `050B`, `050G` | 🟢 | Planned (Draft) |
 | [EPIC-050C](incomplete/EPIC-050C_design_timeframe_aware_candle_sync_and_weight.md) | Design timeframe-aware VPS candle sync cadence and weight accounting | Elite | None | 🟡 | Planned |
-| [EPIC-050D](incomplete/EPIC-050D_chart_gap_reload_guard_and_same_symbol_card_reuse.md) | Stop pointless `[chart-gap]` reloads on `HostCandleFeed` and evaluate `ChartCard` reuse across same-symbol switches | Elite | None | 🟡 | Planned |
+| [EPIC-050D](incomplete/EPIC-050D_chart_gap_reload_guard_and_same_symbol_card_reuse.md) | Stop pointless `[chart-gap]` reloads on `HostCandleFeed` and evaluate `ChartCard` reuse across same-symbol switches | Elite | None | 🟡 | Planned (Draft) |
 | [EPIC-050F](incomplete/EPIC-050F_design_incremental_volume_and_non_candle_live_updates.md) | Design incremental `VolumeItem` ticks, non-candlestick live fast-path, and prepend LOD updates | Elite | None | 🟡 | Planned |
 | [EPIC-050I](incomplete/EPIC-050I_review_wave2_charting_and_sync.md) | Independent review of Wave 2 (`050C`, `050D`, `050F`) | Elite | `050C`, `050D`, `050F` | 🟡 | Planned (Draft) |
 | [EPIC-050E](incomplete/EPIC-050E_design_core_grid_batch_cancel_stop_reads_and_retry.md) | Design safe batch cancel, redundant Stop read elimination, `fsync` cost, and worker retry-sleep decoupling | Elite | None | 🔴 | Planned |
@@ -54,6 +54,7 @@
 - Live VPS service updates or `fail2ban` hardening (already completed separately).
 
 ## Notes (newest first)
+- **2026-12-29** — Addressed PR #817 review: reconciled `EPIC-050B` cooldown wording with `BOT-241` E6 and downgraded `050B` to `Draft`, locked `EPIC-050A` signal contract and lint check row, added English translations to `Source:` quotes, synced `(Draft)` labels on `050D`, corrected minor line numbers, and added `rubric.md` to `050I`/`050J` required inputs.
 - **2026-12-29** — Split the single final review into per-wave independent review tasks: `EPIC-050H` (Wave 1 UI & VPS), `EPIC-050I` (Wave 2 charting & candle sync), and `EPIC-050J` (Wave 3 core trading real-money safety).
 - **2026-12-29** — Added `EPIC-050H` (`Task type: Review`, Draft) for the independent final review of all `EPIC-050` designs, invariants, and exit evidence.
 - **2026-12-29** — Epic scaffolded at `e1031b44c` capturing all verified VPS, bridge, charting, core trading, and UI efficiency findings.

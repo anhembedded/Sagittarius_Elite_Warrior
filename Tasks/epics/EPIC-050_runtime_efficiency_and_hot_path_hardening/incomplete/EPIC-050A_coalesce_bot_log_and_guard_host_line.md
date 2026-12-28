@@ -4,7 +4,7 @@
 **Task type:** Execution
 **Reasoning demand:** Low — both fixes are local, deterministic UI optimizations with clear existing tests.
 **Readiness:** Ready — all seven DoR gates satisfied at commit `e1031b44c`.
-**Source:** Owner request (2026-12-29): *"Check thêm phần UI nữa đi."* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"*
+**Source:** Owner request (2026-12-29): *"Check thêm phần UI nữa đi."* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"* — "Check the UI part too." / "Create one epic task for everything you discovered."
 **Risk:** 🟢 — UI rendering only; no trading, wire, or persistence changes.
 **Complexity:** S — bounded edits across `remote_bot_log_feed.py`, `bots_view_model.py`, `bot_activity_panels.py`, and `host_line_bar.py`.
 **Epic:** [../README.md](../README.md)
@@ -28,10 +28,10 @@ At commit `e1031b44c`, two Bots/VPS UI hot paths perform redundant widget work o
 ### 1.3 Required inputs
 | Input | Section, symbol or lines | Role | Baseline |
 | :--- | :--- | :--- | :--- |
-| `src/modules/bots/ui/bots_screen/remote_bot_log_feed.py` | `RemoteBotLogFeed._answered` (`#L109-L120`) | Authoritative | `e1031b44c` |
+| `src/modules/bots/ui/bots_screen/remote_bot_log_feed.py` | `RemoteBotLogFeed._answered` (`#L112-L120`) | Authoritative | `e1031b44c` |
 | `src/modules/bots/ui/bots_screen/bots_view_model.py` | `BotsViewModel.append_log_line`, `selected_log` (`#L259-L283`) | Authoritative | `e1031b44c` |
 | `src/modules/bots/ui/bots_screen/bot_activity_panels.py` | `BotLogPanel._show_log` (`#L135-L150`) | Authoritative | `e1031b44c` |
-| `src/modules/bots/ui/bots_screen/host_line_bar.py` | `HostLineBar.draw_line` (`#L22-L50`) | Authoritative | `e1031b44c` |
+| `src/modules/bots/ui/bots_screen/host_line_bar.py` | `HostLineBar.draw_line` (`#L44-L50`) | Authoritative | `e1031b44c` |
 | `src/modules/bots/ui/bots_screen/vps_backend.py` | `follow_host_line` (`#L126-L135`) | Reference | `e1031b44c` |
 
 ### 1.4 Scope
@@ -51,7 +51,7 @@ Checked `.claude/rules/capabilities.md` — no new widget or dialog is needed; r
 ## 4. Approach
 
 ### 4.1 Selected solution
-- **Solution:** Add `BotsViewModel.append_log_lines(lines: Sequence[str])` emitting `log_changed` once if any line mentions `selected.bot_id`; route `RemoteBotLogFeed._answered` through it (keeping `line` signal or adding `lines` batch signal as needed while preserving existing listeners); check scrollbar distance from maximum in `BotLogPanel._show_log`; store `_last_drawn: tuple[NoticeKind, str, bool] | None` on `HostLineBar`.
+- **Solution:** Add `BotsViewModel.append_log_lines(lines: Sequence[str])` (single `log_changed` emission if any line mentions `selected.bot_id`). On `RemoteBotLogFeed`, add `lines = Signal(object)`, connect `self.lines.connect(model.append_log_lines)` in `feed_model` (replacing `self.line.connect(model.append_log_line)` while keeping the `line` signal declared for `IBotLogFeed` compatibility; grep confirmed zero external subscribers to `RemoteBotLogFeed.line`), and emit `self.lines.emit(tuple(...))` once per chunk in `_answered`. In `BotLogPanel._show_log`, check `scrollbar.value() >= scrollbar.maximum()` before replacing text and preserve `value` when scrolled up. On `HostLineBar`, store `_last_drawn: tuple[NoticeKind, str, bool] | None` and return early when unchanged.
 - **Rationale:** Smallest change eliminating both O(N) UI churn and 1 Hz redundant redraws.
 - **Authority:** `ONBOARDING.md` §7 autonomous execution within approved epic scope.
 
@@ -83,7 +83,7 @@ Checked `.claude/rules/capabilities.md` — no new widget or dialog is needed; r
 | 1 | `pytest tests/unit/modules/bots/ui/ -k "log_feed or log_panel or bot_log" -q` | unit | 100-line chunk triggers 1 `log_changed` | Not done | Not done |
 | 2 | Same pytest run | unit | Scrolled-up offset preserved on update | Not done | Not done |
 | 3 | `pytest tests/unit/modules/bots/ui/ -k "host_line" -q` | unit | Unchanged tick emits `line_drawn` once | Not done | Not done |
-| 4 | `ci-local.ps1 -Full` on PR | unit/rest | PASS, no regressions | Not done | Not done |
+| 4 | `.venv\Scripts\ruff.exe check src/modules/bots/ui/bots_screen/bots_view_model.py src/modules/bots/ui/bots_screen/remote_bot_log_feed.py src/modules/bots/ui/bots_screen/bot_activity_panels.py src/modules/bots/ui/bots_screen/host_line_bar.py` and `ruff format --check` on the same files; `ci-local.ps1 -Full` on PR | fast / unit / rest | Exit 0, PASS, no regressions | Not done | Not done |
 
 - **Review:** Independent full-rubric reviewer session at PR push (`ONBOARDING.md` §7).
 

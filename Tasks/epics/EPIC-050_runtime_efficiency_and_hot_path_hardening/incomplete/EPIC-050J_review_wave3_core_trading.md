@@ -28,6 +28,7 @@
 | `decisions/DECISION_*_core_grid_hot_path.md` | Produced by `050E` | Authoritative | Wave 3 |
 | `incomplete/EPIC-050E_*.md` | CR-1..4 & safety matrix | Authoritative | Wave 3 |
 | `.claude/skills/execute-task/references/task-contract.md` | §3 DoR-1..7, §5 defect routing | Authoritative | current `master-warrior` |
+| `.claude/skills/pr-review/references/rubric.md` | Full 111 Check ID rubric | Authoritative | current `master-warrior` |
 
 ### 1.4 Scope
 - **In scope:** Dedicated read-only safety audit of `050E`'s decision record: (1) `run_once` for order submits untouched; (2) 70 % / 90 % `EXIT_GUARD` reserve untouched; (3) targeted batch cancel strictly scoped to bot-tagged `origClientOrderIdList` (never `cancel_all_open_orders`); (4) skipping 2nd `register()` in `GridStopSequence` cannot miss fills landing during Stop; (5) `BUG-266` crash-safety preserved; (6) PR 431 `open_orders`-before-`register()` ordering preserved; (7) `other_active_bot` lease invariant preserved; (8) every spawned Execution contract meets DoR-1..7 with explicit fake-exchange/failure-mode tests.

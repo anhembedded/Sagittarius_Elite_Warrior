@@ -4,7 +4,7 @@
 **Task type:** Design
 **Reasoning demand:** Low — small single-file class (`119` lines); needs a brief measurement and WAL/lifecycle check before adding connection caching.
 **Readiness:** Ready — Design task grounded in exact source lines at commit `e1031b44c`.
-**Source:** Owner request (2026-12-29): *"vậy giờ bạn check xem xem . đón xem sẽ có cơ chết nào ko tối ưu, list ra , sau đó check tui nó thử"* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"*
+**Source:** Owner request (2026-12-29): *"vậy giờ bạn check xem xem . đón xem sẽ có cơ chết nào ko tối ưu, list ra , sau đó check tui nó thử"* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"* — "Check and predict what mechanisms might be suboptimal, list them, and verify them." / "Create one epic task for everything you discovered."
 **Risk:** 🟢 — read-only bridge component (`mode=ro`); no writes or exchange access.
 **Complexity:** S — single class `ReadOnlyCandleShards` (`119` lines).
 **Epic:** [../README.md](../README.md)

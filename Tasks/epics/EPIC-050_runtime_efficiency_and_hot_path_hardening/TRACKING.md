@@ -43,11 +43,11 @@ gantt
 | Id | Sub-task | Branch / PR | Risk | Status | Target / Merged |
 | :--- | :--- | :--- | :-: | :--- | :--- |
 | EPIC-050A | [Coalesce `BotLogPanel` renders and guard `HostLineBar`](incomplete/EPIC-050A_coalesce_bot_log_and_guard_host_line.md) | TBD | 🟢 | 🔵 Planned | 2027-01-02 |
-| EPIC-050B | [`ACCOUNT` cooldown and idle queue-view skip](incomplete/EPIC-050B_account_refresh_cooldown_and_idle_queue_view.md) | TBD | 🟢 | 🔵 Planned | 2027-01-02 |
+| EPIC-050B | [`ACCOUNT` cooldown and idle queue-view skip](incomplete/EPIC-050B_account_refresh_cooldown_and_idle_queue_view.md) | TBD | 🟢 | 🔵 Planned (Draft) | 2027-01-02 |
 | EPIC-050G | [Read-only SQLite handle reuse evaluation](incomplete/EPIC-050G_evaluate_readonly_candle_shard_connection_reuse.md) | TBD | 🟢 | 🔵 Planned | 2027-01-03 |
 | EPIC-050H | [Wave 1 independent review (`050A`, `050B`, `050G`)](incomplete/EPIC-050H_review_wave1_ui_and_vps.md) | TBD | 🟢 | 🔵 Planned (Draft) | 2027-01-04 |
 | EPIC-050C | [Timeframe-aware candle sync and weight design](incomplete/EPIC-050C_design_timeframe_aware_candle_sync_and_weight.md) | TBD | 🟡 | 🔵 Planned | 2027-01-07 |
-| EPIC-050D | [`[chart-gap]` guard and same-symbol `ChartCard` reuse](incomplete/EPIC-050D_chart_gap_reload_guard_and_same_symbol_card_reuse.md) | TBD | 🟡 | 🔵 Planned | 2027-01-08 |
+| EPIC-050D | [`[chart-gap]` guard and same-symbol `ChartCard` reuse](incomplete/EPIC-050D_chart_gap_reload_guard_and_same_symbol_card_reuse.md) | TBD | 🟡 | 🔵 Planned (Draft) | 2027-01-08 |
 | EPIC-050F | [Incremental `VolumeItem` and non-candlestick design](incomplete/EPIC-050F_design_incremental_volume_and_non_candle_live_updates.md) | TBD | 🟡 | 🔵 Planned | 2027-01-07 |
 | EPIC-050I | [Wave 2 independent review (`050C`, `050D`, `050F`)](incomplete/EPIC-050I_review_wave2_charting_and_sync.md) | TBD | 🟡 | 🔵 Planned (Draft) | 2027-01-09 |
 | EPIC-050E | [Core Grid batch cancel, Stop reads, `fsync`, and retry design](incomplete/EPIC-050E_design_core_grid_batch_cancel_stop_reads_and_retry.md) | TBD | 🔴 | 🔵 Planned | 2027-01-14 |
@@ -62,6 +62,7 @@ gantt
 | 2026-12-29 | Spec | Epic scaffolded at `e1031b44c` with 7 children covering all verified VPS, bridge, charting, core trading, and UI findings. |
 | 2026-12-29 | Review task | Added `EPIC-050H` (`Task type: Review`, Draft) to audit all designs and final epic exit evidence. |
 | 2026-12-29 | Review split | Replaced single final review with per-wave reviews: `EPIC-050H` (Wave 1), `EPIC-050I` (Wave 2), `EPIC-050J` (Wave 3). |
+| 2026-12-29 | PR #817 fixes | Reconciled `050B` with `BOT-241` E6 (`Draft`), locked `050A` batch signal contract, added `Source:` translations, synced `(Draft)` badges, line numbers, and `rubric.md` inputs. |
 
 ---
 

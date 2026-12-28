@@ -4,7 +4,7 @@
 **Task type:** Design
 **Reasoning demand:** Medium — needs simple profiling data on live ticks (1,000–5,000 candles) before committing to extra complexity in `support/charting`.
 **Readiness:** Ready — Design task grounded in exact source locations at commit `e1031b44c`.
-**Source:** Owner request (2026-12-29): *"Check thêm phần UI nữa đi."* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"*
+**Source:** Owner request (2026-12-29): *"Check thêm phần UI nữa đi."* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"* — "Check the UI part too." / "Create one epic task for everything you discovered."
 **Risk:** 🟡 — chart rendering code shared across Desk, Market, Backtest, and Bots screens.
 **Complexity:** M — spans `volume_renderer.py`, `chart_card.py`, and `chart_lod.py`.
 **Epic:** [../README.md](../README.md)
@@ -32,7 +32,7 @@ At commit `e1031b44c`, `FastCandlestickItem` already has an `O(log N)` viewport-
 | :--- | :--- | :--- | :--- |
 | `src/support/charting/chart_card/volume_renderer.py` | `VolumeItem.update_live`, `_apply`, `_update_lod_tail` (`#L84-L201`) | Authoritative | `e1031b44c` |
 | `src/support/charting/chart_card/chart_card.py` | `prepend_historical_data`, `prepend_historical_volume`, `update_last_candle`, `_render_chart_type` (`#L402-L515`) | Authoritative | `e1031b44c` |
-| `src/support/charting/chart_card/candlestick_item.py` | `update_live_candle` (`#L253-L263`) | Reference | `e1031b44c` |
+| `src/support/charting/chart_card/candlestick_item.py` | `update_live_candle` (`#L254-L263`) | Reference | `e1031b44c` |
 
 ### 1.4 Scope
 - **In scope:** Measure tick render cost (ms) at 500 and 5,000 candles across candlestick, Heikin Ashi, line, and area modes plus left-pan prepend; write a short decision record choosing which optimizations pay for their complexity.

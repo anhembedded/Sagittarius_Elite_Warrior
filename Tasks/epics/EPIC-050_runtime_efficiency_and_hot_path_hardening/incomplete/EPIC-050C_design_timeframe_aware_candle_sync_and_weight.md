@@ -4,7 +4,7 @@
 **Task type:** Design
 **Reasoning demand:** Medium — trades off freshness of higher-timeframe shards, REST weight budget, and `MarketRecorder` in-memory folding.
 **Readiness:** Ready — Design task grounded in exact source locations at commit `e1031b44c`.
-**Source:** Owner request (2026-12-29): *"vậy giờ bạn check xem xem . đón xem sẽ có cơ chết nào ko tối ưu, list ra , sau đó check tui nó thử"* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"*
+**Source:** Owner request (2026-12-29): *"vậy giờ bạn check xem xem . đón xem sẽ có cơ chết nào ko tối ưu, list ra , sau đó check tui nó thử"* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"* — "Check and predict what mechanisms might be suboptimal, list them, and verify them." / "Create one epic task for everything you discovered."
 **Risk:** 🟡 — affects VPS candle freshness shown on the desktop chart and weight-ceiling budget accuracy.
 **Complexity:** M — spans `ExchangeBotReadRefresh._sync_candles`, `vps_refresh_costs.py`, `market_data` sync, and `MarketRecorder`.
 **Epic:** [../README.md](../README.md)
@@ -31,7 +31,7 @@ At commit `e1031b44c`:
 ### 1.3 Required inputs
 | Input | Section, symbol or lines | Role | Baseline |
 | :--- | :--- | :--- | :--- |
-| `src/modules/bots/application/services/host_reads/exchange_bot_read_refresh.py` | `CANDLES_BACK`, `_sync_candles` (`#L116`, `#L240-L266`) | Authoritative | `e1031b44c` |
+| `src/modules/bots/application/services/host_reads/exchange_bot_read_refresh.py` | `CANDLES_BACK`, `_sync_candles` (`#L116`, `#L242-L266`) | Authoritative | `e1031b44c` |
 | `src/core/vo/market_timeframes.py` | `DEFAULT_CHART_TIMEFRAMES` (`#L23`) | Authoritative | `e1031b44c` |
 | `src/modules/operations/application/vps_refresh_work.py` | `CANDLES_EVERY_S` (`#L28-L29`) | Authoritative | `e1031b44c` |
 | `src/modules/operations/application/vps_refresh_costs.py` | `PLANNING_WEIGHT`, `UNMEASURED_KINDS`, `measured_weight` (`#L60-L91`) | Authoritative | `e1031b44c` |

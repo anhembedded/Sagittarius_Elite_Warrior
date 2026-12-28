@@ -4,7 +4,7 @@
 **Task type:** Design
 **Reasoning demand:** High — real-money order execution, crash recovery (`BUG-266`), manual user orders on shared symbols, and single-threaded actor liveness interact directly here.
 **Readiness:** Ready — Design task grounded in exact source locations at commit `e1031b44c`; zero code changes until the owner accepts the decision record.
-**Source:** Owner request (2026-12-29): *"thế còn các cơ chế cốt lỗi giao dịch thì sao?"* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"*
+**Source:** Owner request (2026-12-29): *"thế còn các cơ chế cốt lỗi giao dịch thì sao?"* / *"Bạn tạo 1 epic task cho tất cả những gì bạn descover được"* — "What about the core trading mechanisms?" / "Create one epic task for everything you discovered."
 **Risk:** 🔴 — real-money execution paths (`GridStartSequence`, `GridHousekeeping`, `GridStopSequence`, `GridLadderPlacer`, `GridReconciler`, `ExchangeCallPolicy`, `JsonBotStore`).
 **Complexity:** L — touches core Grid lifecycle, Binance REST adapters, and persistence format.
 **Epic:** [../README.md](../README.md)
@@ -38,10 +38,10 @@ Core-trading code audit at commit `e1031b44c` found five real latency / I/O / ro
 | :--- | :--- | :--- | :--- |
 | `src/modules/bots/application/kinds/grid/start/grid_start_sequence.py` | `_place_ladder`, `_place` (`#L204-L227`) | Authoritative | `e1031b44c` |
 | `src/modules/bots/application/kinds/grid/grid_housekeeping.py` | `cancel_tagged` (`#L81-L102`) | Authoritative | `e1031b44c` |
-| `src/modules/bots/application/kinds/grid/stop/grid_stop_sequence.py` | `run`, `_confirm` (`#L104-L176`) | Authoritative | `e1031b44c` |
+| `src/modules/bots/application/kinds/grid/stop/grid_stop_sequence.py` | `run`, `_confirm` (`#L106-L176`) | Authoritative | `e1031b44c` |
 | `src/modules/bots/application/kinds/grid/grid_ladder_placer.py` | `save_owing`, `_place` (`#L79-L118`) | Authoritative | `e1031b44c` |
-| `src/modules/bots/application/kinds/grid/recovery/grid_reconciler.py` | `compare_with_exchange`, `_read_records` (`#L169-L265`) | Authoritative | `e1031b44c` |
-| `src/modules/trading/adapters/binance/exchange_call_policy.py` | `READ_RETRY_DELAYS_SECONDS`, `_run` (`#L64-L66`, `#L163-L184`) | Authoritative | `e1031b44c` |
+| `src/modules/bots/application/kinds/grid/recovery/grid_reconciler.py` | `compare_with_exchange`, `_read_records` (`#L168-L265`) | Authoritative | `e1031b44c` |
+| `src/modules/trading/adapters/binance/exchange_call_policy.py` | `READ_RETRY_DELAYS_SECONDS`, `_run` (`#L64-L66`, `#L171-L190`) | Authoritative | `e1031b44c` |
 | `src/modules/bots/adapters/persistence/json_bot_store.py` | `JsonBotStore.save` (`#L51-L65`) | Authoritative | `e1031b44c` |
 | `src/modules/trading/adapters/binance/cached_history_reader.py` | full file | Reference | `e1031b44c` |
 | `src/modules/trading/adapters/binance/futures_trading_client.py` | `cancel_all_orders` (`#L210-L242`) | Reference | `e1031b44c` |

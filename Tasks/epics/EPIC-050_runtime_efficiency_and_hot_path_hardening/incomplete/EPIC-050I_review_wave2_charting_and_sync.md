@@ -29,6 +29,7 @@ Wave 2 covers the charting and candle-sync layer: timeframe-aware sync cadence &
 | `decisions/DECISION_*_chart_live_and_prepend_perf.md` | Produced by `050F` | Authoritative | Wave 2 |
 | `incomplete/EPIC-050D_*.md`, `completed/EPIC-050D_*.md` | Acceptance criteria & evidence | Authoritative | Wave 2 |
 | `.claude/skills/execute-task/references/task-contract.md` | §3 DoR-1..7, §5 defect routing | Authoritative | current `master-warrior` |
+| `.claude/skills/pr-review/references/rubric.md` | Full 111 Check ID rubric | Authoritative | current `master-warrior` |
 
 ### 1.4 Scope
 - **In scope:** Read-only check of Wave 2 only: `050C` keeps the 70 % routine gate and restart backfill intact; `050D` preserves `BOT-126`/`BUG-150`/`BUG-172`/`BUG-286`/`BUG-288` with no cross-bot leakage; `050F` verdicts are backed by real offscreen/benchmark numbers; any spawned Execution contracts meet DoR-1..7.
